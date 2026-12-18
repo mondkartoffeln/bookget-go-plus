@@ -48,6 +48,7 @@ type Input struct {
 
 	NonInteractive bool   //禁用所有交互提问（适合计划任务和输入重定向）
 	Name           string //只用于本次运行的手动书名/文件夹名
+	NoUpdateCheck  bool   //由界面调用时跳过 GitHub 版本检查，避免污染任务日志
 
 	Help    bool
 	Version bool
@@ -88,6 +89,7 @@ func Init(ctx context.Context) bool {
 	pflag.IntVarP(&Conf.DownloaderMode, "downloader_mode", "m", 0, "下载模式。可选值[0|1|2]，;0=默认;\n1=通用批量下载（类似IDM、迅雷）;\n2= IIIF manifest.json 自动检测下载图片")
 	pflag.BoolVar(&Conf.NonInteractive, "non-interactive", false, "不询问目录或书名；适合计划任务和脚本")
 	pflag.StringVar(&Conf.Name, "name", "", "本次运行使用的书名或文件夹名（只作用于本次）")
+	pflag.BoolVar(&Conf.NoUpdateCheck, "no-update-check", false, "不检查 GitHub 上的上游新版本（界面调用时使用）")
 	pflag.BoolVarP(&Conf.Help, "help", "h", false, "显示帮助")
 	pflag.BoolVarP(&Conf.Version, "version", "V", false, "显示版本 -v")
 	pflag.Parse()

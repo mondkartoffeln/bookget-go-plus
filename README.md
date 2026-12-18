@@ -21,6 +21,24 @@ bookget 数字古籍图书下载工具，已支持约 50+ 个数字图书馆。
 
 Ubuntu 使用同一个命令形式，把程序名换成 `bookget-linux` 即可。只下载 IIIF 原图时建议加 `--dzi=false`，直接取 `full/full/0/default.jpg`，跳过逐块拼图。
 
+## Windows 图形界面：`bookget-ui.exe`
+
+`dist\windows-amd64\` 下的 `bookget-ui.exe` 是 Go+ 的新图形下载界面。把 `bookget.exe` 和 `bookget-ui.exe` 放在同一目录，**双击 `bookget-ui.exe`**：它会在本机随机回环端口启动服务并自动打开默认浏览器。界面没有控制台窗口，不需要安装 Node、Python 或额外浏览器扩展。
+
+![bookget GO+ 下载界面](docs/bookget-ui-home.png)
+
+![我的书库](docs/bookget-ui-library.png)
+
+- **新下载**：粘贴馆藏页或 IIIF 清单地址，选择“自动识别”或“IIIF 原图”，可填写本次书名。Enter 开始下载。
+- **下载任务**：实时显示运行中、已完成、失败、已停止状态；可展开查看引擎日志，运行中的任务可以停止。记录只清任务卡片，不删已下载文件。
+- **我的书库**：扫描当前下载目录，显示文件夹/文件、数量、大小和最近更新时间，可在文件管理器中打开。
+- **设置**：查看并保存默认下载目录；“浏览…”打开 Windows 文件夹选择框。保存位置与命令行相同（`%AppData%\bookget\config.json`），下次命令行下载也会使用。
+- **仅本机**：界面只监听 `127.0.0.1` 或 `::1`，入口带随机一次性会话令牌并验证本地 Cookie。关闭标签页不会自动停止后台服务；不用时可在“设置”里点“退出界面服务”。
+
+界面程序通过独立参数调用同目录的 `bookget.exe`，不会经过 shell；下载、命名、续传仍由 Go+ 命令行引擎完成。原仓库的 `bookget-gui` C++ 目录是上游旧界面源码，与这个新界面相互独立，用新界面不需要编译它。
+
+从源码构建 Windows 命令行和图形界面：`make windows-amd64`。界面仅提供 Windows 成品；命令行仍支持 Ubuntu。
+
 ### 使用説明
 1. 打开 [https://github.com/deweizhu/bookget/releases](https://github.com/deweizhu/bookget/releases/latest) 下载最新版。
 1. [必读]使用手册wiki https://github.com/deweizhu/bookget/wiki 

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>bookget · 书库下载台</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28"><path d="M7 6.5c3.2-.7 5.4.2 7 2.2 1.6-2 3.8-2.9 7-2.2v13.8c-3.2-.5-5.4.3-7 2.2-1.6-1.9-3.8-2.7-7-2.2V6.5Z"/><path d="M14 8.7v13.7"/></svg>
+        </span>
+        <span class="brand-name">bookget</span>
+        <span class="brand-badge">GO+</span>
+      </div>
+
+      <button class="new-task-button" id="newTaskButton" type="button">
+        <span class="new-task-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </span>
+        <span>新下载</span>
+        <kbd>N</kbd>
+      </button>
+
+      <nav class="primary-nav" aria-label="功能">
+        <button class="nav-item is-active" type="button" data-view="download">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg>
+          <span>下载任务</span>
+          <span class="nav-count" id="navTaskCount" hidden>0</span>
+        </button>
+        <button class="nav-item" type="button" data-view="library">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16.5H6.5A2.5 2.5 0 0 0 4 22V5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M8 7h7"/></svg>
+          <span>我的书库</span>
+          <span class="nav-count" id="navLibraryCount" hidden>0</span>
+        </button>
+        <button class="nav-item" type="button" data-view="settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/><path d="M19 12a7 7 0 0 0-.1-1.2l1.7-1.3-1.8-3.1-2 .8a7 7 0 0 0-2.1-1.2L14.5 4h-3.6l-.2 2a7 7 0 0 0-2.1 1.2l-2-.8-1.8 3.1L6.5 10.8A7 7 0 0 0 6.4 12c0 .4 0 .8.1 1.2l-1.7 1.3 1.8 3.1 2-.8a7 7 0 0 0 2.1 1.2l.2 2h3.6l.2-2a7 7 0 0 0 2.1-1.2l2 .8 1.8-3.1-1.7-1.3c.1-.4.1-.8.1-1.2Z"/></svg>
+          <span>设置</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="section-caption">
+          <span>当前书库</span>
+          <button class="icon-button subtle" id="quickSettings" type="button" aria-label="更改下载目录" title="更改下载目录">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.8 2.8 0 0 0-4-4L4 16v4ZM13 7l4 4"/></svg>
+          </button>
+        </div>
+        <button class="library-root-card" id="sidebarLibraryCard" type="button">
+          <span class="folder-orb" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z"/></svg>
+          </span>
+          <span class="root-card-copy">
+            <strong id="sidebarDirName">我的书库</strong>
+            <small id="sidebarDirPath">正在读取目录…</small>
+          </span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-grow"></div>
+      <div class="sidebar-foot">
+        <div class="local-badge">
+          <span class="pulse-dot" id="engineDot" aria-hidden="true"></span>
+          <span id="engineLabel">正在连接本地引擎</span>
+        </div>
+        <p>地址和文件只在本机流转。</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" type="button" aria-label="打开导航">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <div class="topbar-title" id="topbarTitle">新下载</div>
+        <div class="topbar-right">
+          <span class="top-chip">
+            <span class="chip-lock">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            </span>
+            仅本机
+          </span>
+          <a class="top-link" href="https://github.com/mondkartoffeln/bookget-go-plus" target="_blank" rel="noreferrer" aria-label="源码仓库">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.3-4.3-2.2-6-2.7m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.7-1.4 5.7-6.2a4.8 4.8 0 0 0-1.3-3.3 4.5 4.5 0 0 0-.1-3.3s-1-.3-3.5 1.3a12 12 0 0 0-6.3 0C6.5 2.7 5.4 3 5.4 3a4.5 4.5 0 0 0-.1 3.3 4.8 4.8 0 0 0-1.3 3.3c0 4.8 2.9 5.9 5.7 6.2-.6.6-.6 1.2-.5 2V22"/></svg>
+          </a>
+        </div>
+      </header>
+
+      <div class="content-scroll" id="contentScroll">
+        <section class="view is-active" id="view-download" aria-labelledby="downloadTitle">
+          <div class="hero">
+            <div class="eyebrow"><span></span>LOCAL ARCHIVE STUDIO</div>
+            <h1 id="downloadTitle">把馆藏页面，<span>收进书库。</span></h1>
+            <p>粘贴一个馆藏页面或 IIIF 清单地址。bookget 负责识别来源、保存原图，并把每一本放进自己的文件夹。</p>
+          </div>
+
+          <form class="composer" id="downloadForm" autocomplete="off">
+            <label class="sr-only" for="urlInput">馆藏页面或 IIIF 清单地址</label>
+            <textarea id="urlInput" name="url" rows="2" spellcheck="false" placeholder="粘贴馆藏页面或 IIIF 清单地址…" aria-describedby="formError"></textarea>
+            <div class="composer-bottom">
+              <div class="composer-options">
+                <div class="mode-switch" role="group" aria-label="下载模式">
+                  <button type="button" class="mode-button is-active" data-mode="auto" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 9.5a11 11 0 0 0 15 0L12 3Z"/><path d="M8 14.5c1.8 2 4.2 3.1 7 3.1M12 10v8"/></svg>
+                    自动识别
+                  </button>
+                  <button type="button" class="mode-button" data-mode="iiif" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m8 15 2.7-3 2.1 2.1 1.5-1.6L18 15"/></svg>
+                    IIIF 原图
+                  </button>
+                </div>
+                <label class="name-field">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v13l-5-2.6-5 2.6-3.5-1.8V6.5A2.5 2.5 0 0 1 6.5 4Z"/></svg>
+                  <span class="sr-only">书名</span>
+                  <input id="nameInput" name="name" type="text" maxlength="120" placeholder="书名（可选）" spellcheck="false">
+                </label>
+              </div>
+              <button class="primary-button" id="startButton" type="submit">
+                <span>开始下载</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5"/></svg>
+              </button>
+            </div>
+            <div class="composer-error" id="formError" role="alert" hidden></div>
+          </form>
+          <p class="mode-hint" id="modeHint">自动识别会读取站点适配器；也可以直接给 IIIF 清单，让 bookget 从原图服务下载。</p>
+
+          <div class="feature-strip" aria-label="下载特性">
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>原图不重编码</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>每本独立文件夹</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>未写完不算完成</span>
+          </div>
+
+          <div class="section-head">
+            <div class="section-title">
+              <h2>下载任务</h2>
+              <span class="section-count" id="taskSectionCount">0</span>
+            </div>
+            <div class="section-tools">
+              <div class="filter-switch" role="group" aria-label="筛选任务">
+                <button type="button" class="is-active" data-filter="all">全部</button>
+                <button type="button" data-filter="active">进行中</button>
+                <button type="button" data-filter="done">已结束</button>
+              </div>
+              <button type="button" class="text-button" id="clearFinishedButton" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2m-8 0 .8 12h8.4L17 7M10 11v4M14 11v4"/></svg>
+                清除已结束
+              </button>
+            </div>
+          </div>
+          <div class="task-list" id="taskList" aria-live="polite"></div>
+        </section>
+
+        <section class="view" id="view-library" aria-labelledby="libraryTitle">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span></span>YOUR COLLECTION</div>
+              <h1 id="libraryTitle">我的书库</h1>
+              <p id="librarySubtitle">已经下载的书籍和文件会出现在这里。</p>
+            </div>
+            <button class="outline-button" id="openDownloadFolder" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z"/></svg>
+              打开下载目录
+            </button>
+          </div>
+          <div class="stats-row" aria-label="书库概览">
+            <div class="stat-card"><span class="stat-label">已收纳</span><strong id="libraryStatCount">—</strong><span class="stat-unit">本 / 项</span></div>
+            <div class="stat-card"><span class="stat-label">占用空间</span><strong id="libraryStatSize">—</strong></div>
+            <div class="stat-card stat-card-path"><span class="stat-label">所在目录</span><span class="stat-path" id="libraryRoot"></span></div>
+          </div>
+          <div class="book-grid" id="bookGrid"></div>
+        </section>
+
+        <section class="view" id="view-settings" aria-labelledby="settingsTitle">
+          <div class="page-heading">
+            <div>
+              <div class="eyebrow"><span></span>PREFERENCES</div>
+              <h1 id="settingsTitle">设置</h1>
+              <p>下载习惯都在本机保存，不需要账号，也不会上传。</p>
+            </div>
+          </div>
+          <div class="settings-stack">
+            <section class="settings-card">
+              <div class="settings-lead">
+                <span class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z"/></svg></span>
+                <div><h2>默认下载目录</h2><p>每本新书会在该目录下新建自己的文件夹。更改只影响之后的任务。</p></div>
+              </div>
+              <label class="field-label" for="settingsDir">保存位置</label>
+              <div class="path-row">
+                <input class="path-input" id="settingsDir" type="text" spellcheck="false" autocomplete="off" aria-describedby="settingsHint">
+                <button class="outline-button compact" id="browseDirectory" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z"/></svg>
+                  浏览…
+                </button>
+                <button class="primary-button compact" id="saveSettings" type="button">保存设置</button>
+              </div>
+              <div class="settings-hint" id="settingsHint">支持中文、空格和较深的目录；绝对路径可以直接粘贴。</div>
+              <div class="settings-message" id="settingsMessage" role="status" hidden></div>
+            </section>
+
+            <section class="settings-card">
+              <div class="settings-lead">
+                <span class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 9.5a11 11 0 0 0 15 0L12 3Z"/><path d="M8 14.5c1.8 2 4.2 3.1 7 3.1M12 10v8"/></svg></span>
+                <div><h2>下载引擎</h2><p>界面本身不含下载逻辑，它启动同目录的 Go+ 命令行程序。关闭界面服务时，运行中的任务会被停止。</p></div>
+              </div>
+              <div class="engine-card">
+                <div class="engine-state"><span class="pulse-dot" id="settingsEngineDot"></span><span id="settingsEngineLabel">检查中…</span></div>
+                <code id="settingsCliPath">—</code>
+              </div>
+            </section>
+
+            <section class="settings-card quiet-card">
+              <div class="settings-lead">
+                <span class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 7.8 8 9 4.6-1.2 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.3 2.3 4.7-4.7"/></svg></span>
+                <div><h2>只在本机运行</h2><p>服务只监听回环地址，入口带一次性随机会话令牌。地址、书名和下载日志保存在这台电脑的内存与下载目录里。</p></div>
+              </div>
+              <div class="settings-actions">
+                <span class="version-label" id="versionLabel">bookget GO+</span>
+                <button class="danger-link" id="shutdownButton" type="button">退出界面服务</button>
+              </div>
+            </section>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+  <div class="sidebar-scrim" id="sidebarScrim"></div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

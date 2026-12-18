@@ -29,8 +29,15 @@ darwin-amd64:
 darwin-arm64:
 	@$(MAKE) build GOOS=darwin GOARCH=arm64 SUFFIX=-macos-arm64
 
-windows-amd64:
+windows-amd64: windows-ui
 	@$(MAKE) build GOOS=windows GOARCH=amd64 SUFFIX=.exe
+
+# Windows 图形界面：无控制台窗口，启动后在本机随机回环端口打开浏览器。
+.PHONY: windows-ui
+windows-ui:
+	@mkdir -p $(DIST_DIR)/windows-amd64
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build $(GOFLAGS) -ldflags "$(LDFLAGS) -H=windowsgui" \
+		-o $(DIST_DIR)/windows-amd64/bookget-ui.exe ./cmd/bookget-ui
 
 # 清理
 .PHONY: clean

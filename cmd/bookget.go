@@ -253,6 +253,9 @@ func cleanupCookieFile() {
 
 // checkForUpdates 检查版本更新
 func checkForUpdates() {
+	if config.Conf.NoUpdateCheck {
+		return
+	}
 	//刪除舊版多餘目錄 （迭代幾個版本號，可移除此行）
 	_ = os.RemoveAll(config.BookgetHomeDir())
 	latestVersion, updateAvailable, err := versionChecker.CheckForUpdate()

@@ -56,7 +56,7 @@
     try {
       response = await fetch(path, opts);
     } catch (cause) {
-      throw new Error("界面服务暂时不可达，请稍候再试");
+      throw new Error("界面服务暂时不可达，请确认 bookget-ui 仍在运行");
     }
     let data = {};
     try { data = await response.json(); } catch (_) { /* non-JSON errors are handled below */ }
@@ -82,7 +82,7 @@
   function formatBytes(bytes) {
     const n = Number(bytes) || 0;
     if (n < 1024) return `${n} B`;
-    const units = ["千字节", "兆字节", "吉字节", "太字节"];
+    const units = ["KB", "MB", "GB", "TB"];
     let value = n;
     let index = -1;
     do { value /= 1024; index += 1; } while (value >= 1024 && index < units.length - 1);
@@ -125,9 +125,9 @@
     $("#engineDot").classList.toggle("is-offline", !server.cliReady);
     $("#settingsEngineDot").classList.toggle("is-offline", !server.cliReady);
     $("#engineLabel").textContent = server.cliReady ? "本地引擎已就绪" : "未找到下载引擎";
-    $("#settingsEngineLabel").textContent = server.cliReady ? "引擎已就绪，可以开始下载" : "找不到下载引擎";
-    $("#settingsCliPath").textContent = server.cliPath || "未找到同目录的下载引擎文件";
-    $("#versionLabel").textContent = `书库下载台 · 版本 ${server.version}`;
+    $("#settingsEngineLabel").textContent = server.cliReady ? "引擎在线，可以开始下载" : "找不到 bookget 下载引擎";
+    $("#settingsCliPath").textContent = server.cliPath || "未找到同目录的 bookget.exe";
+    $("#versionLabel").textContent = `bookget GO+ · 界面 ${server.version}`;
     const counts = server.counts || {};
     const taskCount = counts.total || 0;
     $("#navTaskCount").hidden = taskCount === 0;
@@ -193,7 +193,7 @@
       if (shortHost(task.host).toLowerCase() === String(task.displayName || "").toLowerCase()) {
         metaParts.push(["task-host", shortHost(task.host)]);
       }
-      metaParts.push(["", task.mode === "iiif" ? "按清单取原图" : "自动识别"]);
+      metaParts.push(["", task.mode === "iiif" ? "IIIF 原图" : "自动识别"]);
       metaParts.push(["", relativeTime(task.startedAt)]);
       metaParts.forEach(([className, text], index) => {
         if (index) meta.appendChild(el("span", "meta-separator", "·"));
@@ -430,7 +430,7 @@
     errorBox.hidden = true;
     $("#downloadForm").classList.remove("has-error");
     if (!rawURL) {
-      showFormError("先粘贴一个馆藏页面或图像清单地址。");
+      showFormError("先粘贴一个馆藏页面或 IIIF 清单地址。");
       input.focus();
       return;
     }
@@ -479,8 +479,8 @@
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
     $("#modeHint").textContent = mode === "iiif"
-      ? "直接读取图像清单，保存原图，不做逐块拼图。"
-      : "自动识别会匹配馆藏站点；如果手里是图像清单地址，可选“按清单取原图”。";
+      ? "直接读取 IIIF 清单，并用 --downloader_mode 2 --dzi=false 下载原图，不做逐块拼图。"
+      : "自动识别会读取站点适配器；也可以直接给 IIIF 清单，让 bookget 从原图服务下载。";
   }
 
   async function saveSettings() {

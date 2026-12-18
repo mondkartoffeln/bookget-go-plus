@@ -90,7 +90,7 @@ type LibraryResponse struct {
 func New(opts Options) (*Server, error) {
 	version := opts.Version
 	if version == "" {
-		version = "0.1.3"
+		version = "0.1.4"
 	}
 	s := &Server{
 		version:  version,

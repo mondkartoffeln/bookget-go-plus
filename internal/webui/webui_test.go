@@ -6,9 +6,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -184,5 +186,52 @@ func TestScanLibrary(t *testing.T) {
 	}
 	if lib.TotalSize != 616 {
 		t.Fatalf("totalSize = %d, want 616", lib.TotalSize)
+	}
+}
+
+func TestFolderAPI(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "子目录"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	server, err := New(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(server.Handler())
+	defer ts.Close()
+
+	response, err := http.Get(ts.URL + "/api/folders?path=" + url.QueryEscape(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listing FolderListing
+	if err := json.NewDecoder(response.Body).Decode(&listing); err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK || listing.Path != filepath.Clean(root) || len(listing.Entries) != 1 || listing.Entries[0].Name != "子目录" {
+		t.Fatalf("folder listing: status=%d %+v", response.StatusCode, listing)
+	}
+
+	body := strings.NewReader(`{"parent":` + strconv.Quote(root) + `,"name":"新目录"}`)
+	request, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/folders/create", body)
+	request.Header.Set("Content-Type", "application/json")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created struct {
+		Path string `json:"path"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&created); err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusCreated || created.Path != filepath.Join(root, "新目录") {
+		t.Fatalf("create folder: status=%d %+v", response.StatusCode, created)
+	}
+	if info, err := os.Stat(created.Path); err != nil || !info.IsDir() {
+		t.Fatalf("created directory missing: %v", err)
 	}
 }

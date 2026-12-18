@@ -102,7 +102,6 @@
           <div class="hero">
             <div class="eyebrow"><span></span>本地古籍下载</div>
             <h1 id="downloadTitle">把馆藏页面，<span>收进书库。</span></h1>
-            <p>粘贴一个馆藏页面或 IIIF 清单地址。bookget 负责识别来源、保存原图，并把每一本放进自己的文件夹。</p>
           </div>
 
           <form class="composer" id="downloadForm" autocomplete="off">
@@ -225,6 +224,52 @@
         </section>
       </div>
     </main>
+  </div>
+
+  <div class="folder-modal" id="folderModal" hidden>
+    <section class="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folderDialogTitle">
+      <header class="folder-dialog-head">
+        <div>
+          <div class="eyebrow"><span></span>保存位置</div>
+          <h2 id="folderDialogTitle">选择下载目录</h2>
+        </div>
+        <button class="icon-button folder-close" id="folderClose" type="button" aria-label="关闭目录选择">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="folder-dialog-body">
+        <aside class="folder-places" aria-label="快速位置">
+          <div class="folder-side-title">快速位置</div>
+          <div class="folder-places-list" id="folderPlaces"></div>
+        </aside>
+        <div class="folder-browser">
+          <div class="folder-toolbar">
+            <button class="folder-up" id="folderUp" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+              上一级
+            </button>
+            <nav class="folder-crumbs" id="folderCrumbs" aria-label="当前位置"></nav>
+          </div>
+          <div class="folder-actions">
+            <button class="text-button folder-new-button" id="folderNew" type="button">＋ 新建文件夹</button>
+            <div class="folder-new-row" id="folderNewRow" hidden>
+              <input id="folderNewName" type="text" maxlength="120" placeholder="新文件夹名称" spellcheck="false" autocomplete="off">
+              <button class="primary-button compact" id="folderCreate" type="button">创建</button>
+              <button class="outline-button compact" id="folderCreateCancel" type="button">取消</button>
+            </div>
+          </div>
+          <div class="folder-error" id="folderError" role="alert" hidden></div>
+          <div class="folder-list" id="folderList"></div>
+        </div>
+      </div>
+      <footer class="folder-dialog-foot">
+        <div class="folder-chosen"><span>当前目录</span><strong id="folderCurrentPath">此电脑</strong></div>
+        <div class="folder-dialog-buttons">
+          <button class="outline-button" id="folderCancel" type="button">取消</button>
+          <button class="primary-button compact" id="folderUse" type="button">选择此文件夹</button>
+        </div>
+      </footer>
+    </section>
   </div>
 
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>

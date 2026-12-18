@@ -90,7 +90,7 @@ type LibraryResponse struct {
 func New(opts Options) (*Server, error) {
 	version := opts.Version
 	if version == "" {
-		version = "0.1.5"
+		version = "0.1.6"
 	}
 	s := &Server{
 		version:  version,
@@ -359,13 +359,28 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		s.handleOpen(w, r)
 	case path == "/api/settings" && r.Method == http.MethodPost:
 		s.handleSettings(w, r)
-	case path == "/api/pick-directory" && r.Method == http.MethodPost:
-		path, err := pickDirectory(s.downloadDirectory())
+	case path == "/api/folders" && r.Method == http.MethodGet:
+		listing, err := listFolders(r.URL.Query().Get("path"))
 		if err != nil {
-			apiError(w, http.StatusInternalServerError, err.Error())
+			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]string{"path": path})
+		writeJSON(w, http.StatusOK, listing)
+	case path == "/api/folders/create" && r.Method == http.MethodPost:
+		var req struct {
+			Parent string `json:"parent"`
+			Name   string `json:"name"`
+		}
+		if err := decodeJSON(r, &req); err != nil {
+			apiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		created, err := createFolder(req.Parent, req.Name)
+		if err != nil {
+			apiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusCreated, map[string]string{"path": created})
 	case path == "/api/shutdown" && r.Method == http.MethodPost:
 		s.shutdownOnce.Do(func() { close(s.shutdown) })
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})

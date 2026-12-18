@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	uiVersion   = "0.1.5"
+	uiVersion   = "0.1.6"
 	defaultAddr = "127.0.0.1:47627"
 )
 

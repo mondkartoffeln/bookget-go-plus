@@ -15,7 +15,7 @@
     shutdown: false,
     taskSignature: "",
     savingSettings: false,
-    pickingDirectory: false,
+    folderBrowser: { open: false, loading: false, listing: null, request: 0 },
   };
 
   const STATUS_LABEL = {
@@ -327,7 +327,7 @@
     if (document.activeElement !== input) input.value = app.server.downloadDir;
     const locked = Boolean(app.server.envOverride);
     input.disabled = locked;
-    $("#browseDirectory").disabled = locked || app.pickingDirectory;
+    $("#browseDirectory").disabled = locked;
     $("#saveSettings").disabled = locked || app.savingSettings;
     if (app.server.configError) {
       const message = $("#settingsMessage");
@@ -510,21 +510,177 @@
     }
   }
 
-  async function browseDirectory() {
-    if (app.pickingDirectory) return;
-    app.pickingDirectory = true;
-    const button = $("#browseDirectory");
+  const FOLDER_ICON = "M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z";
+  const DRIVE_ICONS = ["M4 5h16v11H4z", "M8 20h8M12 16v4"];
+
+  function setFolderError(message) {
+    const box = $("#folderError");
+    box.hidden = !message;
+    box.textContent = message || "";
+  }
+
+  function renderFolderDialog() {
+    const browser = app.folderBrowser;
+    const listing = browser.listing;
+    const path = listing ? listing.path : "";
+    const loading = browser.loading;
+    $("#folderCurrentPath").textContent = path || "此电脑";
+    $("#folderUse").disabled = loading || !path;
+    $("#folderUp").disabled = loading || !listing || !path;
+    $("#folderNew").disabled = loading || !listing || !path;
+
+    const places = $("#folderPlaces");
+    places.replaceChildren();
+    if (listing) {
+      for (const place of listing.places || []) {
+        const button = el("button", "folder-place");
+        button.type = "button";
+        button.classList.toggle("is-active", (place.path || "") === path);
+        const icon = el("span", "folder-place-icon");
+        setSvg(icon, "0 0 24 24", place.path ? [FOLDER_ICON] : DRIVE_ICONS);
+        button.appendChild(icon);
+        button.appendChild(el("span", "", place.name));
+        button.addEventListener("click", () => loadFolder(place.path));
+        places.appendChild(button);
+      }
+    }
+
+    const crumbs = $("#folderCrumbs");
+    crumbs.replaceChildren();
+    if (listing) {
+      (listing.crumbs || []).forEach((crumb, index, all) => {
+        if (index) crumbs.appendChild(el("span", "folder-crumb-sep", "›"));
+        const button = el("button", `folder-crumb${index === all.length - 1 ? " is-current" : ""}`, crumb.name);
+        button.type = "button";
+        if (index === all.length - 1) button.setAttribute("aria-current", "page");
+        button.addEventListener("click", () => loadFolder(crumb.path));
+        crumbs.appendChild(button);
+      });
+    }
+
+    const list = $("#folderList");
+    list.replaceChildren();
+    if (loading) {
+      list.appendChild(el("div", "folder-loading", "正在读取文件夹…"));
+      return;
+    }
+    if (!listing) return;
+    if (!listing.entries || !listing.entries.length) {
+      const empty = el("div", "folder-empty");
+      empty.appendChild(el("strong", "", path ? "这里没有子文件夹" : "没有可访问的磁盘"));
+      empty.appendChild(el("span", "", path ? "可以直接选择当前文件夹" : "请确认磁盘已经连接"));
+      list.appendChild(empty);
+      return;
+    }
+    for (const entry of listing.entries) {
+      const button = el("button", "folder-entry");
+      button.type = "button";
+      const icon = el("span", "folder-entry-icon");
+      setSvg(icon, "0 0 24 24", path ? [FOLDER_ICON] : DRIVE_ICONS);
+      button.appendChild(icon);
+      button.appendChild(el("span", "folder-entry-name", entry.name));
+      button.appendChild(el("span", "folder-entry-arrow", "›"));
+      button.addEventListener("click", () => loadFolder(entry.path));
+      list.appendChild(button);
+    }
+  }
+
+  async function loadFolder(path, fallbackPath) {
+    const browser = app.folderBrowser;
+    const ticket = browser.request + 1;
+    browser.request = ticket;
+    browser.loading = true;
+    setFolderError("");
+    renderFolderDialog();
+    try {
+      const listing = await api(`/api/folders?path=${encodeURIComponent(path || "")}`);
+      if (!browser.open || ticket !== browser.request) return;
+      browser.listing = listing;
+      browser.loading = false;
+      $("#folderNewRow").hidden = true;
+      $("#folderNewName").value = "";
+      renderFolderDialog();
+    } catch (error) {
+      if (!browser.open || ticket !== browser.request) return;
+      browser.loading = false;
+      if (fallbackPath !== undefined && path && fallbackPath && path.toLowerCase() !== fallbackPath.toLowerCase()) {
+        return loadFolder(fallbackPath);
+      }
+      setFolderError(error.message || "无法读取文件夹");
+      renderFolderDialog();
+    }
+  }
+
+  function openFolderDialog() {
+    if (!app.server || app.server.envOverride) return;
+    const browser = app.folderBrowser;
+    browser.open = true;
+    browser.listing = null;
+    browser.loading = false;
+    browser.request += 1;
+    $("#folderModal").hidden = false;
+    $("#folderNewRow").hidden = true;
+    $("#folderNewName").value = "";
+    setFolderError("");
+    renderFolderDialog();
+    const start = ($("#settingsDir").value || "").trim() || app.server.downloadDir || "";
+    loadFolder(start, app.server.downloadDir || "");
+    window.setTimeout(() => $("#folderClose").focus(), 30);
+  }
+
+  function closeFolderDialog(focusBrowse = true) {
+    const browser = app.folderBrowser;
+    if (!browser.open) return;
+    browser.open = false;
+    browser.request += 1;
+    browser.loading = false;
+    $("#folderModal").hidden = true;
+    $("#folderNewRow").hidden = true;
+    if (focusBrowse) window.setTimeout(() => $("#browseDirectory").focus(), 0);
+  }
+
+  function chooseFolder() {
+    const browser = app.folderBrowser;
+    if (!browser.listing || !browser.listing.path || browser.loading) return;
+    $("#settingsDir").value = browser.listing.path;
+    closeFolderDialog(false);
+    toast("已选择下载目录，记得点击“保存设置”");
+    $("#settingsDir").focus();
+  }
+
+  function openNewFolderRow() {
+    const browser = app.folderBrowser;
+    if (!browser.listing || !browser.listing.path || browser.loading) return;
+    setFolderError("");
+    $("#folderNewRow").hidden = false;
+    $("#folderNewName").value = "";
+    $("#folderNewName").focus();
+  }
+
+  function closeNewFolderRow() {
+    $("#folderNewRow").hidden = true;
+    $("#folderNewName").value = "";
+  }
+
+  async function createFolderFromDialog() {
+    const browser = app.folderBrowser;
+    const listing = browser.listing;
+    if (!listing || !listing.path) return;
+    const name = $("#folderNewName").value.trim();
+    if (!name) {
+      setFolderError("请输入新文件夹名称");
+      $("#folderNewName").focus();
+      return;
+    }
+    const button = $("#folderCreate");
     button.disabled = true;
     try {
-      const result = await api("/api/pick-directory", { method: "POST" });
-      if (result.path) {
-        $("#settingsDir").value = result.path;
-        $("#settingsDir").focus();
-      }
+      const created = await api("/api/folders/create", { method: "POST", body: { parent: listing.path, name } });
+      closeNewFolderRow();
+      await loadFolder(created.path);
     } catch (error) {
-      toast(error.message, "error");
+      setFolderError(error.message || "新建文件夹失败");
     } finally {
-      app.pickingDirectory = false;
       button.disabled = false;
     }
   }
@@ -574,7 +730,24 @@
     $("#clearFinishedButton").addEventListener("click", clearFinished);
     $("#openDownloadFolder").addEventListener("click", openDownloadDirectory);
     $("#saveSettings").addEventListener("click", saveSettings);
-    $("#browseDirectory").addEventListener("click", browseDirectory);
+    $("#browseDirectory").addEventListener("click", openFolderDialog);
+    $("#folderClose").addEventListener("click", closeFolderDialog);
+    $("#folderCancel").addEventListener("click", closeFolderDialog);
+    $("#folderUse").addEventListener("click", chooseFolder);
+    $("#folderUp").addEventListener("click", () => {
+      const listing = app.folderBrowser.listing;
+      if (listing && listing.path) loadFolder(listing.parent);
+    });
+    $("#folderModal").addEventListener("click", (event) => {
+      if (event.target === event.currentTarget) closeFolderDialog();
+    });
+    $("#folderNew").addEventListener("click", openNewFolderRow);
+    $("#folderNewName").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); createFolderFromDialog(); }
+      if (event.key === "Escape") { event.preventDefault(); closeNewFolderRow(); }
+    });
+    $("#folderCreate").addEventListener("click", createFolderFromDialog);
+    $("#folderCreateCancel").addEventListener("click", closeNewFolderRow);
     $("#settingsDir").addEventListener("keydown", (event) => {
       if (event.key === "Enter") { event.preventDefault(); saveSettings(); }
     });
@@ -592,6 +765,13 @@
       }
     });
     document.addEventListener("keydown", (event) => {
+      if (app.folderBrowser.open) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeFolderDialog();
+        }
+        return;
+      }
       const tag = (event.target.tagName || "").toLowerCase();
       if (event.key.toLowerCase() === "n" && !event.ctrlKey && !event.metaKey && !event.altKey && !["input", "textarea", "select"].includes(tag)) {
         event.preventDefault();

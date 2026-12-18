@@ -15,3 +15,6 @@
 .manifest_map.json
 cookie.txt
 header.txt
+
+# Generated when building the Windows release installer
+cmd/bookget-setup/payload/

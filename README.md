@@ -2,6 +2,22 @@
 
 bookget 数字古籍图书下载工具，已支持约 50+ 个数字图书馆。 
 
+## 给其他人的 Windows 一键安装
+
+不需要先装 Go、Python，也不需要打开终端：
+
+1. 打开 [最新 Release](https://github.com/mondkartoffeln/bookget-go-plus/releases/latest)，下载 **`BookgetGOPlus-Setup.exe`**。放到任意有写入权限的本地目录，双击运行。
+2. 弹出询问后选择：
+   - **是**：安装到当前用户，并在桌面创建「Bookget GO+」图标；
+   - **否**：安装，但不在桌面创建图标（开始菜单仍有入口）；
+   - **取消**：不安装。
+3. 安装位置是 `%LOCALAPPDATA%\Programs\BookgetGOPlus`，不需要管理员权限。安装完成后会自动打开一次浏览器界面。
+4. 以后直接双击桌面的「Bookget GO+」图标，就会在浏览器中打开下载界面。
+
+也可以下载 **`bookget-go-plus-windows-amd64-portable.zip`**：解压到任意目录，双击 `bookget-ui.exe` 直接运行，不安装、不改桌面。想删掉时：先在界面“设置”里退出服务，再删除 `%LOCALAPPDATA%\Programs\BookgetGOPlus` 以及桌面/开始菜单里的「Bookget GO+」快捷方式。
+
+安装程序没有购买 Windows 代码签名证书。若 Windows 首次提示“未知发布者”或 SmartScreen 拦截，可点“更多信息 → 仍要运行”。这是未签名程序会遇到的常规提示，不代表程序来源已验证。
+
 ## Windows / Ubuntu 跨平台增强
 
 本分支保留了原版下载功能，并把下载目录、每书独立文件夹、手动命名和跳过已下载文件做成 Windows 与 Ubuntu 通用：

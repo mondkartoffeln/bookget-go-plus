@@ -253,6 +253,43 @@ svg { display: block; }
 .mobile-menu:hover { background: #f3f4f6; }
 .mobile-menu svg { width: 19px; height: 19px; fill: none; stroke: #485161; stroke-width: 1.7; stroke-linecap: round; }
 
+.offline-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 34px 0;
+  padding: 10px 13px;
+  border: 1px solid #f1d8ad;
+  border-radius: 11px;
+  background: #fff9ee;
+  color: #725321;
+  font-size: 11.5px;
+  line-height: 1.55;
+  animation: toastIn .2s ease both;
+}
+.offline-banner strong { color: #5d4216; font-weight: 650; }
+.offline-mark {
+  width: 17px; height: 17px; flex: 0 0 17px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: #e5b158;
+  color: white;
+  font: 700 11px/1 var(--mono);
+}
+.offline-banner button {
+  margin-left: auto;
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid #ecd5aa;
+  border-radius: 7px;
+  background: #fffdf8;
+  color: #70501e;
+  font-size: 11px;
+}
+.offline-banner button:hover { background: #fff; border-color: #dcbe85; }
+.offline-banner button:disabled { opacity: .55; }
+
 .content-scroll {
   flex: 1;
   overflow-y: auto;

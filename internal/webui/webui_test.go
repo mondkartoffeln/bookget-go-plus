@@ -52,33 +52,31 @@ func TestReadLogLines(t *testing.T) {
 	}
 }
 
-func TestServerRequiresTokenAndServesAssets(t *testing.T) {
+func TestServerLocalOriginGuardAndAssets(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("APPDATA", tmp)
 	t.Setenv("XDG_CONFIG_HOME", tmp)
 	t.Setenv("USERPROFILE", filepath.Join(tmp, "home"))
 	t.Setenv("HOME", filepath.Join(tmp, "home"))
 	t.Setenv("BOOKGET_DIR", "")
-	server, err := New(Options{Token: "test-token"})
+	server, err := New(Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ts := httptest.NewServer(server.Handler())
 	defer ts.Close()
 
-	response, err := http.Get(ts.URL + "/api/state")
+	response, err := http.Get(ts.URL + "/")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = io.Copy(io.Discard, response.Body)
+	home, _ := io.ReadAll(response.Body)
 	_ = response.Body.Close()
-	if response.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("unauthenticated state status = %d, want 401", response.StatusCode)
+	if response.StatusCode != http.StatusOK || !bytes.Contains(home, []byte("bookget")) || bytes.Contains(home, []byte("请从 bookget-ui.exe 启动界面")) {
+		t.Fatalf("home page unavailable or still shows the old token dead-end: status=%d", response.StatusCode)
 	}
 
-	request, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/state", nil)
-	request.Header.Set("X-Bookget-Token", "test-token")
-	response, err = http.DefaultClient.Do(request)
+	response, err = http.Get(ts.URL + "/api/state")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +87,46 @@ func TestServerRequiresTokenAndServesAssets(t *testing.T) {
 	_ = response.Body.Close()
 	if response.StatusCode != http.StatusOK || state.Platform == "" || len(state.Tasks) != 0 {
 		t.Fatalf("unexpected state: status=%d %+v", response.StatusCode, state)
+	}
+
+	// A browser request from another site must not be able to stop the UI.
+	request, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/shutdown", strings.NewReader("{}"))
+	request.Header.Set("Origin", "https://evil.example")
+	request.Header.Set("Sec-Fetch-Site", "cross-site")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, response.Body)
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("cross-site POST status = %d, want 403", response.StatusCode)
+	}
+
+	// DNS rebinding uses a non-loopback Host header even though it reaches
+	// 127.0.0.1. It must not be treated as a trusted local UI.
+	request, _ = http.NewRequest(http.MethodGet, ts.URL+"/api/state", nil)
+	request.Host = "evil.example"
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("non-loopback Host status = %d, want 403", response.StatusCode)
+	}
+
+	// Same-origin requests work without any token and survive a page reload.
+	request, _ = http.NewRequest(http.MethodPost, ts.URL+"/api/tasks/clear", strings.NewReader("{}"))
+	request.Header.Set("Origin", ts.URL)
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("same-origin POST status = %d, want 200", response.StatusCode)
 	}
 
 	for _, name := range []string{"app.css", "app.js"} {

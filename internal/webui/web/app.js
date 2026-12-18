@@ -306,6 +306,7 @@
     app.server = state;
     app.tasks = state.tasks || [];
     renderChrome();
+    setOffline(false);
     await Promise.all(Array.from(app.openLogs).map((id) => refreshDetail(id)));
     app.taskSignature = JSON.stringify(app.tasks);
     renderTasks();
@@ -331,27 +332,23 @@
         loadLibrary().catch(() => {});
       }
       if (app.view === "settings") syncSettings();
+      setOffline(false);
     } catch (error) {
-      if (error.message.includes("会话已失效") || error.message.includes("暂时不可达")) {
-        app.shutdown = true;
-        showDisconnected(error.message);
-        return;
-      }
-      console.warn(error); // eslint-disable-line no-console
+      setOffline(true);
     } finally {
       app.polling = false;
     }
-    window.setTimeout(poll, app.server && app.server.running > 0 ? 700 : 1900);
+    if (!app.shutdown) window.setTimeout(poll, app.server && app.server.running > 0 ? 700 : 1900);
   }
 
-  function showDisconnected(message) {
-    const node = el("div", "empty-state library-empty");
-    const icon = el("div", "empty-icon");
-    setSvg(icon, "0 0 24 24", ["M12 8v5M12 16.5v.1", "M10.2 4.2 3.3 16a2 2 0 0 0 1.8 3h13.8a2 2 0 0 0 1.8-3L13.8 4.2a2.1 2.1 0 0 0-3.6 0Z"]);
-    node.appendChild(icon);
-    node.appendChild(el("strong", "", "界面服务已经停止"));
-    node.appendChild(el("p", "", `${message} 可以重新双击 bookget-ui.exe 打开界面。下载目录里的文件不会因此丢失。`));
-    $("#taskList").replaceChildren(node);
+  function setOffline(offline) {
+    $("#offlineBanner").hidden = !offline;
+    $("#engineDot").classList.toggle("is-offline", offline);
+    $("#settingsEngineDot").classList.toggle("is-offline", offline);
+    if (offline) {
+      $("#engineLabel").textContent = "界面服务暂时离线";
+      $("#settingsEngineLabel").textContent = "界面服务暂时离线，页面会自动重连";
+    }
   }
 
   function applyFilter(filter) {
@@ -638,6 +635,18 @@
       if (event.key === "Enter") { event.preventDefault(); saveSettings(); }
     });
     $("#shutdownButton").addEventListener("click", shutdownService);
+    $("#retryConnection").addEventListener("click", async () => {
+      const button = $("#retryConnection");
+      button.disabled = true;
+      try {
+        await refreshAll();
+        setOffline(false);
+      } catch (error) {
+        setOffline(true);
+      } finally {
+        button.disabled = false;
+      }
+    });
     document.addEventListener("keydown", (event) => {
       const tag = (event.target.tagName || "").toLowerCase();
       if (event.key.toLowerCase() === "n" && !event.ctrlKey && !event.metaKey && !event.altKey && !["input", "textarea", "select"].includes(tag)) {
@@ -664,7 +673,9 @@
       window.setTimeout(poll, 1800);
       window.setTimeout(() => $("#urlInput").focus(), 120);
     } catch (error) {
-      showDisconnected(error.message);
+      setOffline(true);
+      renderTasks();
+      window.setTimeout(poll, 1200);
     }
   }
 

@@ -1,15 +1,14 @@
 package webui
 
 import (
-	"crypto/rand"
-	"crypto/subtle"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,16 +25,12 @@ import (
 //go:embed web/*
 var webAssets embed.FS
 
-const cookieName = "bookget_ui_session"
-
 type Options struct {
 	CLIPath string
 	Version string
-	Token   string
 }
 
 type Server struct {
-	token         string
 	version       string
 	cliPath       string
 	tasks         *TaskManager
@@ -93,20 +88,11 @@ type LibraryResponse struct {
 }
 
 func New(opts Options) (*Server, error) {
-	token := opts.Token
-	if token == "" {
-		var raw [32]byte
-		if _, err := rand.Read(raw[:]); err != nil {
-			return nil, err
-		}
-		token = hex.EncodeToString(raw[:])
-	}
 	version := opts.Version
 	if version == "" {
-		version = "0.1.0"
+		version = "0.1.1"
 	}
 	s := &Server{
-		token:    token,
 		version:  version,
 		shutdown: make(chan struct{}),
 	}
@@ -137,8 +123,6 @@ func New(opts Options) (*Server, error) {
 	}
 	return s, nil
 }
-
-func (s *Server) Token() string { return s.token }
 
 // OpenURL opens a local or web address with the platform's URL handler.
 func OpenURL(rawURL string) error { return openURL(rawURL) }
@@ -211,7 +195,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.FS(sub))))
-	mux.HandleFunc("/api/", s.requireToken(s.handleAPI))
+	mux.HandleFunc("/api/", s.handleAPI)
 	mux.HandleFunc("/", s.handleRoot)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -233,55 +217,34 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-func secureEqual(a, b string) bool {
-	if len(a) != len(b) {
+// isLocalBrowserRequest protects the loopback API without putting a fragile
+// token in a bookmark. Host must really be a loopback name (DNS rebinding
+// guard), and an Origin-bearing request must be same-origin. Cross-site fetch
+// forms are sent with Sec-Fetch-Site: cross-site and are rejected as well.
+func isLocalBrowserRequest(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		host = r.Host
+	}
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	if host != "127.0.0.1" && host != "localhost" && host != "::1" {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
-}
-
-func (s *Server) authorized(r *http.Request) bool {
-	if secureEqual(r.Header.Get("X-Bookget-Token"), s.token) {
-		return true
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		return false
 	}
-	c, err := r.Cookie(cookieName)
-	return err == nil && secureEqual(c.Value, s.token)
-}
-
-func (s *Server) requireToken(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.authorized(r) {
-			apiError(w, http.StatusUnauthorized, "界面会话已失效，请重新启动 bookget-ui")
-			return
+	if origin := r.Header.Get("Origin"); origin != "" {
+		u, err := url.Parse(origin)
+		if err != nil || !strings.EqualFold(u.Host, r.Host) {
+			return false
 		}
-		next(w, r)
 	}
+	return true
 }
 
 func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
-		return
-	}
-	if supplied := r.URL.Query().Get("token"); supplied != "" {
-		if !secureEqual(supplied, s.token) {
-			http.Error(w, "无效的界面会话", http.StatusForbidden)
-			return
-		}
-		http.SetCookie(w, &http.Cookie{
-			Name:     cookieName,
-			Value:    s.token,
-			Path:     "/",
-			MaxAge:   12 * 60 * 60,
-			HttpOnly: true,
-			SameSite: http.SameSiteStrictMode,
-		})
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-	if !s.authorized(r) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = io.WriteString(w, `<!doctype html><meta charset="utf-8"><title>bookget GO+</title><body><h2>请从 bookget-ui.exe 启动界面</h2><p>打开界面会生成一次性入口地址。直接访问这个地址无法取得下载权限。</p></body>`)
 		return
 	}
 	index, err := webAssets.ReadFile("web/index.html")
@@ -359,6 +322,14 @@ func (s *Server) state() StateResponse {
 
 func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
+	if path == "/api/health" && r.Method == http.MethodGet {
+		writeJSON(w, http.StatusOK, map[string]string{"app": "bookget-ui", "version": s.version})
+		return
+	}
+	if !isLocalBrowserRequest(r) {
+		apiError(w, http.StatusForbidden, "只接受来自本机同一界面的请求")
+		return
+	}
 	switch {
 	case path == "/api/state" && r.Method == http.MethodGet:
 		writeJSON(w, http.StatusOK, s.state())

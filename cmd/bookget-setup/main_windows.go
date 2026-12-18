@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	setupVersion   = "0.1.0"
+	setupVersion   = "0.1.1"
 	appDisplayName = "Bookget GO+"
 	shortcutName   = "Bookget GO+.lnk"
 

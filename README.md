@@ -23,6 +23,8 @@ Ubuntu 使用同一个命令形式，把程序名换成 `bookget-linux` 即可�
 
 ## Windows 图形界面：`bookget-ui.exe`
 
+**最省事的用法：双击桌面上的「Bookget GO+」图标。** 安装脚本会把程序和图标复制到 `%LOCALAPPDATA%\Programs\BookgetGOPlus`，并在桌面和开始菜单各放一个快捷方式。换电脑后，双击仓库里的 `install-windows-shortcut.cmd` 安装一次即可；以后更新成品前先退出界面服务，再双击该脚本。
+
 `dist\windows-amd64\` 下的 `bookget-ui.exe` 是 Go+ 的新图形下载界面。把 `bookget.exe` 和 `bookget-ui.exe` 放在同一目录，**双击 `bookget-ui.exe`**：它会在本机随机回环端口启动服务并自动打开默认浏览器。界面没有控制台窗口，不需要安装 Node、Python 或额外浏览器扩展。
 
 ![bookget GO+ 下载界面](docs/bookget-ui-home.png)

@@ -36,6 +36,7 @@ type ChinaNlc struct {
 	parsedUrl *url.URL
 	savePath  string
 	bookId    string
+	bookTitle string
 
 	body        []byte
 	dataType    int //0=pdf,1=pic
@@ -80,6 +81,7 @@ func (r *ChinaNlc) Run() (msg string, err error) {
 	if strings.Contains(r.rawUrl, "OutOpenBook/Open") {
 		r.body, _ = r.getBody(r.rawUrl)
 		r.bookId = r.getBookId(string(r.body))
+		r.bookTitle = extractNlcTitle(r.body)
 	} else {
 		r.bookId = r.getBookId(r.rawUrl)
 	}
@@ -224,27 +226,35 @@ func (r *ChinaNlc) downloadForPDFs() error {
 		return nil
 	}
 
-	defaultFolder := r.bookId
+	defaultFolder := r.bookTitle
+	if defaultFolder == "" {
+		defaultFolder = r.bookId
+	}
 	if defaultFolder == "" {
 		defaultFolder = "nlc_multivol_" + time.Now().Format("20060102_150405")
 	}
-	folderName, err := bookdir.ResolveFolder("nlc:multipdf:"+r.bookId, strings.TrimSpace(config.Conf.Name),
+	folderName, err := bookdir.ResolveFolder("nlc:multipdf:v2:"+r.bookId, strings.TrimSpace(config.Conf.Name),
 		defaultFolder, "请输入保存该全套多册书籍的文件夹名", config.InteractiveName())
 	if err != nil {
 		return err
 	}
 	multiSavePath := filepath.Join(config.Conf.Directory, folderName)
+	if r.bookTitle != "" {
+		if err := migrateLegacyNlcFolder(config.Conf.Directory, r.bookId, folderName, size); err != nil {
+			log.Printf("迁移旧国图文件名为书名失败: %v", err)
+		}
+	}
 
 	for i, vol := range respVolume {
 		if !config.VolumeRange(i) {
 			continue
 		}
-		vid := fmt.Sprintf("%04d", i+1)
+		volumeBase := nlcVolumeBase(folderName, i+1)
 		//图片
 		if strings.Contains(vol, "OpenObjectPic") {
 			r.dataType = 1
 			// 如果是多册里的图片，在专属文件夹下再建子目录
-			r.savePath = filepath.Join(multiSavePath, vid)
+			r.savePath = filepath.Join(multiSavePath, volumeBase)
 			if err := os.MkdirAll(r.savePath, 0755); err != nil {
 				return err
 			}
@@ -259,7 +269,7 @@ func (r *ChinaNlc) downloadForPDFs() error {
 			//PDF
 			r.savePath = multiSavePath // ⚡ 让每一册 PDF 都乖乖下到新建的专属文件夹中
 			log.Printf("Get %d/%d volume, URL: %s\n", i+1, size, vol)
-			filename := folderName + "_" + vid + ".pdf"
+			filename := volumeBase + ".pdf"
 
 			// 此时由于单册文件名在专属文件夹内，filename (0001.pdf) 不会和别本书冲突了！
 			r.doPdfUrl(vol, filename)
@@ -277,11 +287,14 @@ func (r *ChinaNlc) downloadForOCR() {
 		return
 	}
 
-	defaultFolder := r.bookId
+	defaultFolder := r.bookTitle
+	if defaultFolder == "" {
+		defaultFolder = r.bookId
+	}
 	if defaultFolder == "" {
 		defaultFolder = "nlc_ocr_" + time.Now().Format("20060102_150405")
 	}
-	folderName, err := bookdir.ResolveFolder("nlc:ocr:"+r.bookId, strings.TrimSpace(config.Conf.Name),
+	folderName, err := bookdir.ResolveFolder("nlc:ocr:v2:"+r.bookId, strings.TrimSpace(config.Conf.Name),
 		defaultFolder, "请输入保存该全套 OCR 书籍的文件夹名", config.InteractiveName())
 	if err != nil {
 		log.Printf("确定 OCR 保存目录失败: %v", err)
@@ -292,8 +305,6 @@ func (r *ChinaNlc) downloadForOCR() {
 		if !config.VolumeRange(i) {
 			continue
 		}
-		vid := fmt.Sprintf("%04d", i+1)
-
 		// ⚡ 改造：不再把所有书都塞进同一个 "ocr" 根目录，而是建立专属子文件夹，防止多本书冲突
 		r.savePath = filepath.Join(CreateDirectory("ocr"), folderName)
 		if err := os.MkdirAll(r.savePath, 0755); err != nil {
@@ -304,7 +315,7 @@ func (r *ChinaNlc) downloadForOCR() {
 		log.Printf("Get %d/%d volume, URL: %s\n", i+1, size, vol)
 
 		// ⚡ 改造：文件名带上书名，整整齐齐
-		filename := fmt.Sprintf("%s_%s.pdf", folderName, vid)
+		filename := nlcVolumeBase(folderName, i+1) + ".pdf"
 
 		r.doPdfUrl(vol, filename)
 	}
@@ -315,13 +326,12 @@ func (r *ChinaNlc) getVolumes() (volumes []string, err error) {
 	if err != nil {
 		return nil, err
 	}
+	if title := extractNlcTitle(r.body); title != "" {
+		r.bookTitle = title
+	}
 	text := util.SubText(string(r.body), "<div id=\"multiple\"", "id=\"catalogDiv\">")
 	//取册数
-	aUrls := regexp.MustCompile(`<a[^>]+class="a1"[^>].+href="([^"]+)OutOpenBook/([^"]+)"`).FindAllStringSubmatch(text, -1)
-	for _, uri := range aUrls {
-		pageUrl := fmt.Sprintf("%s://%s%sOutOpenBook/%s", r.parsedUrl.Scheme, r.parsedUrl.Host, uri[1], uri[2])
-		volumes = append(volumes, pageUrl)
-	}
+	volumes = extractNlcOpenBookURLs(text, r.parsedUrl)
 	//
 	aid := ""
 	if volumes != nil {

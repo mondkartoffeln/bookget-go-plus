@@ -478,9 +478,6 @@
       button.classList.toggle("is-active", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
-    $("#modeHint").textContent = mode === "iiif"
-      ? "直接读取 IIIF 清单，并用 --downloader_mode 2 --dzi=false 下载原图，不做逐块拼图。"
-      : "自动识别会读取站点适配器；也可以直接给 IIIF 清单，让 bookget 从原图服务下载。";
   }
 
   async function saveSettings() {

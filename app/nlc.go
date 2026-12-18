@@ -82,6 +82,9 @@ func (r *ChinaNlc) Run() (msg string, err error) {
 		r.body, _ = r.getBody(r.rawUrl)
 		r.bookId = r.getBookId(string(r.body))
 		r.bookTitle = extractNlcTitle(r.body)
+		if r.bookTitle != "" {
+			log.Printf("书名：%s\n", r.bookTitle)
+		}
 	} else {
 		r.bookId = r.getBookId(r.rawUrl)
 	}
@@ -328,6 +331,7 @@ func (r *ChinaNlc) getVolumes() (volumes []string, err error) {
 	}
 	if title := extractNlcTitle(r.body); title != "" {
 		r.bookTitle = title
+		log.Printf("书名：%s\n", title)
 	}
 	text := util.SubText(string(r.body), "<div id=\"multiple\"", "id=\"catalogDiv\">")
 	//取册数

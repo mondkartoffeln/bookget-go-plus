@@ -29,18 +29,19 @@ const (
 )
 
 type TaskView struct {
-	ID           string     `json:"id"`
-	URL          string     `json:"url"`
-	Host         string     `json:"host"`
-	DisplayName  string     `json:"displayName"`
-	Name         string     `json:"name"`
-	Mode         string     `json:"mode"`
-	DownloadDir  string     `json:"downloadDir"`
-	Status       TaskStatus `json:"status"`
-	StartedAt    time.Time  `json:"startedAt"`
-	FinishedAt   *time.Time `json:"finishedAt,omitempty"`
-	ExitCode     *int       `json:"exitCode,omitempty"`
-	LogLineCount int        `json:"logLineCount"`
+	ID           string       `json:"id"`
+	URL          string       `json:"url"`
+	Host         string       `json:"host"`
+	DisplayName  string       `json:"displayName"`
+	Name         string       `json:"name"`
+	Mode         string       `json:"mode"`
+	DownloadDir  string       `json:"downloadDir"`
+	Status       TaskStatus   `json:"status"`
+	StartedAt    time.Time    `json:"startedAt"`
+	FinishedAt   *time.Time   `json:"finishedAt,omitempty"`
+	ExitCode     *int         `json:"exitCode,omitempty"`
+	LogLineCount int          `json:"logLineCount"`
+	Progress     TaskProgress `json:"progress"`
 }
 
 type TaskDetail struct {
@@ -150,6 +151,7 @@ func (m *TaskManager) Start(rawURL, name, mode, downloadDir string) (TaskView, e
 			DownloadDir: downloadDir,
 			Status:      TaskRunning,
 			StartedAt:   now,
+			Progress:    newTaskProgress(),
 		},
 		ctx:      ctx,
 		cancel:   cancel,
@@ -164,6 +166,7 @@ func (m *TaskManager) Start(rawURL, name, mode, downloadDir string) (TaskView, e
 	args := buildCLIArgs(rawURL, name, mode, downloadDir)
 	cmd := exec.CommandContext(ctx, m.cliPath, args...)
 	configureCommand(cmd)
+	cmd.Env = append(os.Environ(), "BOOKGET_PROGRESS=1")
 	pr, pw, err := os.Pipe()
 	if err != nil {
 		m.finish(t, TaskFailed, -1, err.Error())
@@ -228,6 +231,9 @@ func (m *TaskManager) addLog(t *task, line string) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if applyTaskProgressLine(t, line) {
+		return
+	}
 	if line == t.lastLog {
 		return
 	}
@@ -252,6 +258,7 @@ func (m *TaskManager) finish(t *task, status TaskStatus, code int, message strin
 	t.Status = status
 	t.FinishedAt = &now
 	t.ExitCode = &code
+	finishTaskProgress(t, status)
 }
 
 func (m *TaskManager) Snapshot() []TaskView {

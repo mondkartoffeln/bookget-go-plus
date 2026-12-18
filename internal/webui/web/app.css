@@ -426,16 +426,21 @@ svg { display: block; }
 .task-host { max-width: 340px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .meta-separator { opacity: .55; }
 .task-copy { margin: 7px 0 0; color: #808896; font-size: 11.5px; line-height: 1.5; }
-.task-progress { height: 3px; margin-top: 11px; border-radius: 5px; background: #edf1fa; overflow: hidden; }
-.task-progress span { display: block; width: 38%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7690ff, #4d6bfe); animation: indeterminate 1.5s cubic-bezier(.4, 0, .2, 1) infinite; }
+.task-progress-block { margin-top: 11px; }
+.task-progress-row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 7px; }
+.task-progress-label { min-width: 0; color: #626d83; font-size: 11.5px; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-progress-percent { flex: 0 0 auto; color: #273d86; font-size: 16px; font-weight: 680; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.task-progress { height: 7px; border-radius: 99px; background: #e9eefb; overflow: hidden; }
+.task-progress-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6e8bff, #3e5cf3); box-shadow: 0 0 10px rgba(77, 107, 254, .22); transition: width .35s ease; }
+.task-progress.is-waiting .task-progress-fill { width: 36% !important; opacity: .62; animation: indeterminate 1.45s cubic-bezier(.4, 0, .2, 1) infinite; }
+.task-card.is-completed .task-progress-fill { background: linear-gradient(90deg, #58b996, #1f9868); box-shadow: none; }
+.task-card.is-failed .task-progress-fill { background: linear-gradient(90deg, #e2a099, #c96d66); box-shadow: none; }
+.task-card.is-stopped .task-progress-fill { background: linear-gradient(90deg, #a7afbf, #7c879b); box-shadow: none; }
 .task-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
 .task-action { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: #778193; font-size: 11px; }
 .task-action:hover { color: #2d3c59; }
 .task-action.stop { color: #b15a57; }
 .task-action svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.log-panel { margin-top: 12px; padding: 11px 13px; border: 1px solid #e9edf3; border-radius: 11px; background: #f8f9fb; max-height: 238px; overflow: auto; }
-.log-panel pre { margin: 0; font: 11px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #505c6e; }
-.log-empty { color: #9ca4b1 !important; }
 @keyframes indeterminate { 0% { transform: translateX(-125%); } 100% { transform: translateX(370%); } }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 

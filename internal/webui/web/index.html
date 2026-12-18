@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>bookget · 书库下载台</title>
+  <title>书库下载台</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/app.css">
 </head>
@@ -15,8 +15,8 @@
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 28 28"><path d="M7 6.5c3.2-.7 5.4.2 7 2.2 1.6-2 3.8-2.9 7-2.2v13.8c-3.2-.5-5.4.3-7 2.2-1.6-1.9-3.8-2.7-7-2.2V6.5Z"/><path d="M14 8.7v13.7"/></svg>
         </span>
-        <span class="brand-name">bookget</span>
-        <span class="brand-badge">GO+</span>
+        <span class="brand-name">书库下载台</span>
+        <span class="brand-badge">本地</span>
       </div>
 
       <button class="new-task-button" id="newTaskButton" type="button">
@@ -24,7 +24,6 @@
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         </span>
         <span>新下载</span>
-        <kbd>N</kbd>
       </button>
 
       <nav class="primary-nav" aria-label="功能">
@@ -94,21 +93,21 @@
 
       <div class="offline-banner" id="offlineBanner" role="alert" hidden>
         <span class="offline-mark" aria-hidden="true">!</span>
-        <span><strong>界面服务暂时停止了。</strong> 重新双击桌面上的「Bookget GO+」图标即可恢复；这个页面会自动重连。</span>
+        <span><strong>界面服务暂时停止了。</strong> 重新双击桌面上的程序图标即可恢复；这个页面会自动重连。</span>
         <button type="button" id="retryConnection">立即重试</button>
       </div>
 
       <div class="content-scroll" id="contentScroll">
         <section class="view is-active" id="view-download" aria-labelledby="downloadTitle">
           <div class="hero">
-            <div class="eyebrow"><span></span>LOCAL ARCHIVE STUDIO</div>
+            <div class="eyebrow"><span></span>本地古籍下载</div>
             <h1 id="downloadTitle">把馆藏页面，<span>收进书库。</span></h1>
-            <p>粘贴一个馆藏页面或 IIIF 清单地址。bookget 负责识别来源、保存原图，并把每一本放进自己的文件夹。</p>
+            <p>粘贴馆藏页面或图像清单地址。程序会识别来源、保存原图，并把每一本书放进自己的文件夹。</p>
           </div>
 
           <form class="composer" id="downloadForm" autocomplete="off">
-            <label class="sr-only" for="urlInput">馆藏页面或 IIIF 清单地址</label>
-            <textarea id="urlInput" name="url" rows="2" spellcheck="false" placeholder="粘贴馆藏页面或 IIIF 清单地址…" aria-describedby="formError"></textarea>
+            <label class="sr-only" for="urlInput">馆藏页面或图像清单地址</label>
+            <textarea id="urlInput" name="url" rows="2" spellcheck="false" placeholder="粘贴馆藏页面或图像清单地址…" aria-describedby="formError"></textarea>
             <div class="composer-bottom">
               <div class="composer-options">
                 <div class="mode-switch" role="group" aria-label="下载模式">
@@ -118,7 +117,7 @@
                   </button>
                   <button type="button" class="mode-button" data-mode="iiif" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m8 15 2.7-3 2.1 2.1 1.5-1.6L18 15"/></svg>
-                    IIIF 原图
+                    按清单取原图
                   </button>
                 </div>
                 <label class="name-field">
@@ -134,7 +133,7 @@
             </div>
             <div class="composer-error" id="formError" role="alert" hidden></div>
           </form>
-          <p class="mode-hint" id="modeHint">自动识别会读取站点适配器；也可以直接给 IIIF 清单，让 bookget 从原图服务下载。</p>
+          <p class="mode-hint" id="modeHint">自动识别会匹配馆藏站点；如果手里是图像清单地址，可选“按清单取原图”。</p>
 
           <div class="feature-strip" aria-label="下载特性">
             <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>原图不重编码</span>
@@ -165,7 +164,7 @@
         <section class="view" id="view-library" aria-labelledby="libraryTitle">
           <div class="page-heading">
             <div>
-              <div class="eyebrow"><span></span>YOUR COLLECTION</div>
+              <div class="eyebrow"><span></span>已下载的书</div>
               <h1 id="libraryTitle">我的书库</h1>
               <p id="librarySubtitle">已经下载的书籍和文件会出现在这里。</p>
             </div>
@@ -185,7 +184,7 @@
         <section class="view" id="view-settings" aria-labelledby="settingsTitle">
           <div class="page-heading">
             <div>
-              <div class="eyebrow"><span></span>PREFERENCES</div>
+              <div class="eyebrow"><span></span>下载习惯</div>
               <h1 id="settingsTitle">设置</h1>
               <p>下载习惯都在本机保存，不需要账号，也不会上传。</p>
             </div>
@@ -212,7 +211,7 @@
             <section class="settings-card">
               <div class="settings-lead">
                 <span class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 9.5a11 11 0 0 0 15 0L12 3Z"/><path d="M8 14.5c1.8 2 4.2 3.1 7 3.1M12 10v8"/></svg></span>
-                <div><h2>下载引擎</h2><p>界面本身不含下载逻辑，它启动同目录的 Go+ 命令行程序。关闭界面服务时，运行中的任务会被停止。</p></div>
+                <div><h2>下载引擎</h2><p>界面本身不含下载逻辑，它启动同目录的命令行下载程序。关闭界面服务时，运行中的任务会被停止。</p></div>
               </div>
               <div class="engine-card">
                 <div class="engine-state"><span class="pulse-dot" id="settingsEngineDot"></span><span id="settingsEngineLabel">检查中…</span></div>
@@ -223,10 +222,10 @@
             <section class="settings-card quiet-card">
               <div class="settings-lead">
                 <span class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 7.8 8 9 4.6-1.2 8-4 8-9V6l-8-3Z"/><path d="m8.5 12 2.3 2.3 4.7-4.7"/></svg></span>
-                <div><h2>只在本机运行</h2><p>服务只监听回环地址，入口带一次性随机会话令牌。地址、书名和下载日志保存在这台电脑的内存与下载目录里。</p></div>
+                <div><h2>只在本机运行</h2><p>界面只接受本机地址访问，不需要账号，不会把地址、书名或下载内容上传到别处。</p></div>
               </div>
               <div class="settings-actions">
-                <span class="version-label" id="versionLabel">bookget GO+</span>
+                <span class="version-label" id="versionLabel">书库下载台</span>
                 <button class="danger-link" id="shutdownButton" type="button">退出界面服务</button>
               </div>
             </section>

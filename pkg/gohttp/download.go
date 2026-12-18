@@ -3,6 +3,7 @@ package gohttp
 import (
 	"bookget/pkg/safefile"
 	"context"
+	"encoding/json"
 	"fmt"
 	"golang.org/x/term"
 	"io"
@@ -17,6 +18,7 @@ import (
 )
 
 var byteUnits = []string{"B", "KB", "MB", "GB", "TB", "PB"}
+var machineProgressMu sync.Mutex
 
 func ByteUnitString(n int64) string {
 	var unit string
@@ -132,21 +134,61 @@ func (r *Response) dlFile(d *Download) (size int64, err error) {
 }
 func dlProgressBar(wg *sync.WaitGroup, d *Download) {
 	defer wg.Done()
+	machine := os.Getenv("BOOKGET_PROGRESS") == "1"
 	// Redirected output and scheduled tasks get no cursor-control characters.
-	if !term.IsTerminal(int(os.Stdout.Fd())) {
+	if !machine && !term.IsTerminal(int(os.Stdout.Fd())) {
 		return
 	}
 	if d.Interval == 0 {
 		d.Interval = uint64(400 / runtime.NumCPU())
 	}
 	sleepd := time.Duration(d.Interval) * time.Millisecond
+	if machine && sleepd < 350*time.Millisecond {
+		sleepd = 350 * time.Millisecond
+	}
 	started := false
 
 	for {
-		if d.TotalSize() <= 0 {
+		total := d.TotalSize()
+		if total <= 0 {
 			return
 		}
-		pd := d.Size() * 100 / d.TotalSize()
+		size := d.Size()
+		pd := size * 100 / total
+		if pd > 100 {
+			pd = 100
+		}
+		if machine {
+			// The web UI sets BOOKGET_PROGRESS and reads these one-line JSON
+			// events. Normal CLI output is left untouched for people and scripts.
+			payload, err := json.Marshal(struct {
+				Kind    string `json:"kind"`
+				Done    uint64 `json:"done"`
+				Total   uint64 `json:"total"`
+				Percent int    `json:"percent"`
+				File    string `json:"file"`
+			}{"file", size, total, int(pd), filepath.Base(d.Dest)})
+			if err == nil {
+				machineProgressMu.Lock()
+				fmt.Fprintf(os.Stderr, "\nBOOKGET_PROGRESS %s\n", payload)
+				machineProgressMu.Unlock()
+			}
+			atomic.StoreUint64(&d.lastSize, atomic.LoadUint64(&d.size))
+			if pd == 100 {
+				d.stopProgress.Store(true)
+				break
+			}
+			if d.stopProgress.Load() {
+				break
+			}
+			select {
+			case <-d.ctx.Done():
+				return
+			default:
+			}
+			time.Sleep(sleepd)
+			continue
+		}
 		termWidth, _, err := term.GetSize(int(os.Stdout.Fd()))
 		if err != nil || termWidth < 30 {
 			termWidth = 80
@@ -166,9 +208,6 @@ func dlProgressBar(wg *sync.WaitGroup, d *Download) {
 		if !started && pd > 0 {
 			fmt.Println("\n开始下载文件...")
 			started = true
-		}
-		if pd > 100 {
-			pd = 100
 		}
 		if pd > 0 {
 			fmt.Printf("\r%s %3d%% %s/%s", bar, pd,

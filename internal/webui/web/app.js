@@ -10,21 +10,12 @@
     filter: "all",
     server: null,
     tasks: [],
-    openLogs: new Set(),
-    details: new Map(),
     library: null,
     polling: false,
     shutdown: false,
     taskSignature: "",
     savingSettings: false,
     pickingDirectory: false,
-  };
-
-  const STATUS_COPY = {
-    running: "正在连接馆藏并下载原图，可以在下方查看日志。",
-    completed: "下载引擎已结束处理，文件保存在当前书库。",
-    failed: "下载引擎异常退出，展开日志可以查看具体原因。",
-    stopped: "已按你的要求停止，下次可以继续未完成的部分。",
   };
 
   const STATUS_LABEL = {
@@ -65,12 +56,12 @@
     try {
       response = await fetch(path, opts);
     } catch (cause) {
-      throw new Error("界面服务暂时不可达，请确认 bookget-ui 仍在运行");
+      throw new Error("界面服务暂时不可达，请稍候再试");
     }
     let data = {};
     try { data = await response.json(); } catch (_) { /* non-JSON errors are handled below */ }
     if (!response.ok) {
-      throw new Error(data.error || `操作失败（HTTP ${response.status}）`);
+      throw new Error(data.error || `操作失败（状态码 ${response.status}）`);
     }
     return data;
   }
@@ -91,7 +82,7 @@
   function formatBytes(bytes) {
     const n = Number(bytes) || 0;
     if (n < 1024) return `${n} B`;
-    const units = ["KB", "MB", "GB", "TB"];
+    const units = ["千字节", "兆字节", "吉字节", "太字节"];
     let value = n;
     let index = -1;
     do { value /= 1024; index += 1; } while (value >= 1024 && index < units.length - 1);
@@ -134,9 +125,9 @@
     $("#engineDot").classList.toggle("is-offline", !server.cliReady);
     $("#settingsEngineDot").classList.toggle("is-offline", !server.cliReady);
     $("#engineLabel").textContent = server.cliReady ? "本地引擎已就绪" : "未找到下载引擎";
-    $("#settingsEngineLabel").textContent = server.cliReady ? "引擎在线，可以开始下载" : "找不到 bookget 下载引擎";
-    $("#settingsCliPath").textContent = server.cliPath || "未找到同目录的 bookget.exe";
-    $("#versionLabel").textContent = `bookget GO+ · 界面 ${server.version}`;
+    $("#settingsEngineLabel").textContent = server.cliReady ? "引擎已就绪，可以开始下载" : "找不到下载引擎";
+    $("#settingsCliPath").textContent = server.cliPath || "未找到同目录的下载引擎文件";
+    $("#versionLabel").textContent = `书库下载台 · 版本 ${server.version}`;
     const counts = server.counts || {};
     const taskCount = counts.total || 0;
     $("#navTaskCount").hidden = taskCount === 0;
@@ -162,11 +153,6 @@
 
   function renderTasks() {
     const list = $("#taskList");
-    const scrolls = new Map();
-    $$(".log-panel", list).forEach((panel) => {
-      const card = panel.closest(".task-card");
-      if (card) scrolls.set(card.dataset.id, panel.scrollTop);
-    });
     const filtered = app.tasks.filter((task) => {
       if (app.filter === "active") return task.status === "running";
       if (app.filter === "done") return task.status !== "running";
@@ -177,8 +163,8 @@
       const copy = app.filter === "active"
         ? ["现在没有进行中的下载", "新的任务会出现在这里。也可以在上面粘贴一个地址开始。"]
         : app.filter === "done"
-          ? ["还没有已结束的任务", "下载完成后，可以在这里回看结果和日志。"]
-          : ["还没有下载任务", "把馆藏页面交给上面的输入框。下载进度、结果和日志都会留在这里。"];
+          ? ["还没有已结束的任务", "下载完成后，可以在这里回看结果。"]
+          : ["还没有下载任务", "把馆藏页面交给上面的输入框。下载进度和结果都会留在这里。"];
       const empty = makeEmpty(
         ["M12 3v12", "m7.5 10.5 4.5 4.5 4.5-4.5", "M4 20h16"],
         copy[0], copy[1]
@@ -203,65 +189,54 @@
       main.appendChild(top);
 
       const meta = el("div", "task-meta");
-      meta.appendChild(el("span", "task-host", shortHost(task.host)));
-      for (const text of ["·", task.mode === "iiif" ? "IIIF 原图" : "自动识别", "·"]) {
-        const sep = el("span", text === "·" ? "meta-separator" : "", text === "·" ? "·" : text);
-        meta.appendChild(sep);
+      const metaParts = [];
+      if (shortHost(task.host).toLowerCase() === String(task.displayName || "").toLowerCase()) {
+        metaParts.push(["task-host", shortHost(task.host)]);
       }
-      const when = el("span", "", relativeTime(task.startedAt));
-      if (task.startedAt) when.title = new Date(task.startedAt).toLocaleString("zh-CN");
-      meta.appendChild(when);
+      metaParts.push(["", task.mode === "iiif" ? "按清单取原图" : "自动识别"]);
+      metaParts.push(["", relativeTime(task.startedAt)]);
+      metaParts.forEach(([className, text], index) => {
+        if (index) meta.appendChild(el("span", "meta-separator", "·"));
+        const item = el("span", className, text);
+        if (index === metaParts.length - 1 && task.startedAt) item.title = new Date(task.startedAt).toLocaleString("zh-CN");
+        meta.appendChild(item);
+      });
       main.appendChild(meta);
 
-      main.appendChild(el("p", "task-copy", STATUS_COPY[task.status] || ""));
-      if (task.status === "running") {
-        const progress = el("div", "task-progress");
-        progress.setAttribute("role", "progressbar");
-        progress.setAttribute("aria-label", "正在下载");
-        progress.appendChild(el("span"));
-        main.appendChild(progress);
-      }
+      const progress = task.progress || { stage: task.status, percent: task.status === "completed" ? 100 : 0, detail: "" };
+      const percent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+      const detail = progress.detail || STATUS_LABEL[task.status] || "";
+      const waiting = task.status === "running" && percent === 0;
+      const progressBlock = el("div", "task-progress-block");
+      const progressRow = el("div", "task-progress-row");
+      progressRow.appendChild(el("span", "task-progress-label", detail));
+      progressRow.appendChild(el("strong", "task-progress-percent", `${percent}%`));
+      const progressBar = el("div", `task-progress${waiting ? " is-waiting" : ""}`);
+      progressBar.setAttribute("role", "progressbar");
+      progressBar.setAttribute("aria-label", `${task.displayName} 下载进度`);
+      progressBar.setAttribute("aria-valuemin", "0");
+      progressBar.setAttribute("aria-valuemax", "100");
+      progressBar.setAttribute("aria-valuenow", String(percent));
+      progressBar.setAttribute("aria-valuetext", `${detail} ${percent}%`);
+      const progressFill = el("span", "task-progress-fill");
+      progressFill.style.width = `${percent}%`;
+      progressBar.appendChild(progressFill);
+      progressBlock.appendChild(progressRow);
+      progressBlock.appendChild(progressBar);
+      main.appendChild(progressBlock);
 
-      const actions = el("div", "task-actions");
       if (task.status === "running") {
+        const actions = el("div", "task-actions");
         const stop = el("button", "task-action stop");
         stop.type = "button";
         setSvg(stop, "0 0 24 24", ["M8 8h8v8H8z"]);
         stop.appendChild(document.createTextNode("停止"));
         stop.addEventListener("click", () => stopTask(task.id, stop));
         actions.appendChild(stop);
-      }
-      const logButton = el("button", "task-action log-toggle");
-      logButton.type = "button";
-      logButton.setAttribute("aria-expanded", app.openLogs.has(task.id) ? "true" : "false");
-      setSvg(logButton, "0 0 24 24", ["M5 6h14M5 11h14M5 16h8"]);
-      const count = task.logLineCount ? ` · ${task.logLineCount}` : "";
-      logButton.appendChild(document.createTextNode(`查看日志${count}`));
-      logButton.addEventListener("click", () => toggleLogs(task.id));
-      actions.appendChild(logButton);
-      main.appendChild(actions);
-
-      if (app.openLogs.has(task.id)) {
-        const panel = el("div", "log-panel");
-        panel.tabIndex = 0;
-        panel.setAttribute("aria-label", "任务日志");
-        const pre = el("pre");
-        const detail = app.details.get(task.id);
-        if (detail && detail.logs && detail.logs.length) {
-          pre.textContent = detail.logs.join("\n");
-        } else {
-          pre.textContent = detail ? "下载引擎暂时没有输出日志。" : "正在读取日志…";
-          pre.classList.add("log-empty");
-        }
-        panel.appendChild(pre);
-        main.appendChild(panel);
+        main.appendChild(actions);
       }
       card.appendChild(main);
       list.appendChild(card);
-      if (app.openLogs.has(task.id)) {
-        const panel = $(".log-panel", card);
-        if (panel) panel.scrollTop = scrolls.get(task.id) || 0;
-      }
     }
   }
 
@@ -277,37 +252,12 @@
     }
   }
 
-  async function toggleLogs(id) {
-    if (app.openLogs.has(id)) {
-      app.openLogs.delete(id);
-      renderTasks();
-      return;
-    }
-    app.openLogs.add(id);
-    renderTasks();
-    await refreshDetail(id);
-    renderTasks();
-  }
-
-  async function refreshDetail(id) {
-    try {
-      const detail = await api(`/api/tasks/${encodeURIComponent(id)}`);
-      app.details.set(id, detail);
-    } catch (error) {
-      if (error.message.includes("找不到")) {
-        app.openLogs.delete(id);
-        app.details.delete(id);
-      }
-    }
-  }
-
   async function refreshAll() {
     const state = await api("/api/state");
     app.server = state;
     app.tasks = state.tasks || [];
     renderChrome();
     setOffline(false);
-    await Promise.all(Array.from(app.openLogs).map((id) => refreshDetail(id)));
     app.taskSignature = JSON.stringify(app.tasks);
     renderTasks();
     if (app.view === "settings") syncSettings();
@@ -322,7 +272,6 @@
       app.server = state;
       app.tasks = state.tasks || [];
       renderChrome();
-      await Promise.all(Array.from(app.openLogs).map((id) => refreshDetail(id)));
       const signature = JSON.stringify(app.tasks);
       if (signature !== app.taskSignature) {
         app.taskSignature = signature;
@@ -481,7 +430,7 @@
     errorBox.hidden = true;
     $("#downloadForm").classList.remove("has-error");
     if (!rawURL) {
-      showFormError("先粘贴一个馆藏页面或 IIIF 清单地址。");
+      showFormError("先粘贴一个馆藏页面或图像清单地址。");
       input.focus();
       return;
     }
@@ -530,8 +479,8 @@
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
     $("#modeHint").textContent = mode === "iiif"
-      ? "直接读取 IIIF 清单，并用 --downloader_mode 2 --dzi=false 下载原图，不做逐块拼图。"
-      : "自动识别会读取站点适配器；也可以直接给 IIIF 清单，让 bookget 从原图服务下载。";
+      ? "直接读取图像清单，保存原图，不做逐块拼图。"
+      : "自动识别会匹配馆藏站点；如果手里是图像清单地址，可选“按清单取原图”。";
   }
 
   async function saveSettings() {
@@ -599,8 +548,6 @@
 
   function clearFinished() {
     api("/api/tasks/clear", { method: "POST" }).then((result) => {
-      app.openLogs.clear();
-      app.details.clear();
       toast(result.removed ? `已清除 ${result.removed} 条任务记录，下载的文件不受影响` : "没有可清除的任务");
       refreshAll().catch(showToastError);
     }).catch(showToastError);

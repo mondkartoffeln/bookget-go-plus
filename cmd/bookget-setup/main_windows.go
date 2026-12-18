@@ -12,11 +12,12 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
 const (
-	setupVersion   = "0.1.2"
+	setupVersion   = "0.1.3"
 	appDisplayName = "Bookget GO+"
 	shortcutName   = "Bookget GO+.lnk"
 
@@ -125,11 +126,18 @@ func replaceFile(target string, data []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpName, target); err != nil {
-		return fmt.Errorf("替换 %s 失败: %w", filepath.Base(target), err)
+	var renameErr error
+	for attempt := 0; attempt < 20; attempt++ {
+		if renameErr = os.Rename(tmpName, target); renameErr == nil {
+			cleanup = false
+			return nil
+		}
+		// Windows can keep the old image mapped for a moment after the UI
+		// process exits. Retry briefly instead of failing an otherwise valid
+		// upgrade when someone closes the old UI just before running Setup.
+		time.Sleep(150 * time.Millisecond)
 	}
-	cleanup = false
-	return nil
+	return fmt.Errorf("替换 %s 失败: %w", filepath.Base(target), renameErr)
 }
 
 func makeShortcut(link, target, workDir, icon string) error {

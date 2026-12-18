@@ -1,0 +1,17 @@
+# Default ignored files
+/dist/
+/target/
+/dependencies/
+*.exe
+/.idea/
+.fleet/
+*.xml
+*.7z
+*.bak
+*.zip
+
+# Local user settings and session data
+.bookget_pref.json
+.manifest_map.json
+cookie.txt
+header.txt

@@ -40,7 +40,10 @@ func main() {
 	checkForUpdates()
 
 	// 根据运行模式执行相应操作
-	executeByRunMode(ctx)
+	if err := executeByRunMode(ctx); err != nil {
+		log.Println(err)
+		os.Exit(1)
+	}
 }
 
 // initializeConfig 处理配置初始化
@@ -52,10 +55,12 @@ func initializeConfig(ctx context.Context) bool {
 }
 
 // executeByRunMode 根据运行模式执行相应操作
-func executeByRunMode(ctx context.Context) {
+func executeByRunMode(ctx context.Context) error {
 	switch determineRunMode() {
 	case RunModeSingleURL:
-		executeSingleURL(ctx, config.Conf.DUrl)
+		if err := executeSingleURL(ctx, config.Conf.DUrl); err != nil {
+			return err
+		}
 	case RunModeBatchURLs:
 		executeBatchURLs()
 	case RunModeInteractive:
@@ -65,6 +70,7 @@ func executeByRunMode(ctx context.Context) {
 	}
 
 	log.Println("Download complete.")
+	return nil
 }
 
 type RunMode int
@@ -97,10 +103,8 @@ func hasValidURLsFile() bool {
 }
 
 // executeSingleURL 处理单个URL模式
-func executeSingleURL(ctx context.Context, rawUrl string) {
-	if err := processURL(ctx, rawUrl); err != nil {
-		log.Println(err)
-	}
+func executeSingleURL(ctx context.Context, rawUrl string) error {
+	return processURL(ctx, rawUrl)
 }
 
 // executeBatchURLs 处理批量URLs模式

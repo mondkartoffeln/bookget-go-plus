@@ -106,12 +106,28 @@ func (i *IIIF) download() (msg string, err error) {
 }
 
 func (i *IIIF) do(imgUrls []string) (msg string, err error) {
-	if config.Conf.UseDzi {
-		i.doDezoomify(imgUrls)
-	} else {
-		i.doNormal(imgUrls)
+	if i.useDzi() {
+		return "", i.doDezoomify(imgUrls)
 	}
-	return "", nil
+	return "", i.doNormal(imgUrls)
+}
+
+// digitale-sammlungen.de exposes IIIF image services without tile metadata.
+// Dezoomify therefore cannot assemble them, although the manifest already gives
+// the original image URL. Use that original directly for both its website
+// adapter (v2 manifest) and a copied v3 manifest URL.
+func (i *IIIF) useDzi() bool {
+	if !config.Conf.UseDzi {
+		return false
+	}
+	host := ""
+	if i.dt.UrlParsed != nil {
+		host = strings.ToLower(i.dt.UrlParsed.Hostname())
+	}
+	if host == "digitale-sammlungen.de" || strings.HasSuffix(host, ".digitale-sammlungen.de") {
+		return false
+	}
+	return true
 }
 
 func (i *IIIF) getCanvases(sUrl string, jar *cookiejar.Jar) (canvases []string, err error) {
@@ -127,13 +143,16 @@ func (i *IIIF) getCanvases(sUrl string, jar *cookiejar.Jar) (canvases []string, 
 	canvases = make([]string, 0, size)
 	for _, canvase := range manifest.Sequences[0].Canvases {
 		for _, image := range canvase.Images {
-			if config.Conf.UseDzi {
+			if i.useDzi() {
 				//dezoomify-rs URL
 				iiiInfo := fmt.Sprintf("%s/info.json", image.Resource.Service.Id)
 				canvases = append(canvases, iiiInfo)
 			} else {
 				//JPEG URL
-				imgUrl := image.Resource.Service.Id + "/" + config.Conf.Format
+				imgUrl := image.Resource.Id
+				if imgUrl == "" {
+					imgUrl = image.Resource.Service.Id + "/" + config.Conf.Format
+				}
 				canvases = append(canvases, imgUrl)
 			}
 		}
@@ -159,13 +178,16 @@ func (i *IIIF) getCanvasesV3(sUrl string, jar *cookiejar.Jar) (canvases []string
 		if id == "" && image.Body.Service[0].Id_ != "" {
 			id = image.Body.Service[0].Id_
 		}
-		if config.Conf.UseDzi {
+		if i.useDzi() {
 			//dezoomify-rs URL
 			iiiInfo := fmt.Sprintf("%s/info.json", id)
 			canvases = append(canvases, iiiInfo)
 		} else {
 			//JPEG URL
-			imgUrl := id + "/" + config.Conf.Format
+			imgUrl := image.Body.Id
+			if imgUrl == "" {
+				imgUrl = id + "/" + config.Conf.Format
+			}
 			canvases = append(canvases, imgUrl)
 		}
 	}
@@ -203,9 +225,9 @@ func (i *IIIF) getBody(sUrl string, jar *cookiejar.Jar) ([]byte, error) {
 	return bs, nil
 }
 
-func (i *IIIF) doDezoomify(iiifUrls []string) bool {
+func (i *IIIF) doDezoomify(iiifUrls []string) error {
 	if iiifUrls == nil {
-		return false
+		return nil
 	}
 	referer := url.QueryEscape(i.dt.Url)
 
@@ -215,6 +237,8 @@ func (i *IIIF) doDezoomify(iiifUrls []string) bool {
 	}
 	size := len(iiifUrls)
 	iiifDownloader := downloader.NewIIIFDownloader(&config.Conf)
+	failures := 0
+	var firstErr error
 	for k, uri := range iiifUrls {
 		if uri == "" || !config.PageRange(k, size) {
 			continue
@@ -230,20 +254,29 @@ func (i *IIIF) doDezoomify(iiifUrls []string) bool {
 
 		err := iiifDownloader.Dezoomify(i.ctx, uri, dest, args)
 		if err != nil {
+			failures++
+			if firstErr == nil {
+				firstErr = err
+			}
 			log.Printf("\nDezoomify failed: %s\n", err)
 		}
 
 	}
-	return true
+	if failures > 0 {
+		return fmt.Errorf("有 %d 页下载失败，首个错误: %w", failures, firstErr)
+	}
+	return nil
 }
 
-func (i *IIIF) doNormal(imgUrls []string) bool {
+func (i *IIIF) doNormal(imgUrls []string) error {
 	if imgUrls == nil {
-		return false
+		return nil
 	}
 	size := len(imgUrls)
 	fmt.Println()
 	ctx := context.Background()
+	failures := 0
+	var firstErr error
 	for k, uri := range imgUrls {
 		if uri == "" || !config.PageRange(k, size) {
 			continue
@@ -267,13 +300,28 @@ func (i *IIIF) doNormal(imgUrls []string) bool {
 				"User-Agent": config.Conf.UserAgent,
 			},
 		}
-		_, err := gohttp.FastGet(ctx, uri, opts)
+		resp, err := gohttp.FastGet(ctx, uri, opts)
+		if err == nil && resp != nil && resp.GetStatusCode() != 200 {
+			err = fmt.Errorf("HTTP %d", resp.GetStatusCode())
+		}
+		if err == nil {
+			if validateErr := safefile.ValidateFile(dest); validateErr != nil {
+				err = fmt.Errorf("文件未完整保存: %w", validateErr)
+			}
+		}
 		if err != nil {
+			failures++
+			if firstErr == nil {
+				firstErr = err
+			}
 			fmt.Println(err)
 		}
 		fmt.Println()
 	}
-	return true
+	if failures > 0 {
+		return fmt.Errorf("有 %d 页下载失败，首个错误: %w", failures, firstErr)
+	}
+	return nil
 }
 
 func (i *IIIF) checkVersion(bs []byte) (int, error) {

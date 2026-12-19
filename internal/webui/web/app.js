@@ -111,9 +111,50 @@
     return `tone-${hash % 6}`;
   }
 
-  function firstGlyph(text) {
-    const trimmed = String(text || "书").trim();
-    return Array.from(trimmed)[0]?.toUpperCase() || "书";
+  const IMAGE_FILE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "tif", "tiff", "webp"]);
+
+  function libraryGlyphKind(book) {
+    if (book.kind === "folder") return "folder";
+    const ext = String(book.name || "").toLowerCase().split(".").pop() || "";
+    if (ext === "pdf") return "pdf";
+    if (IMAGE_FILE_EXTS.has(ext)) return "image";
+    return "file";
+  }
+
+  function libraryGlyphLabel(kind) {
+    return kind === "folder" ? "文件夹" : kind === "pdf" ? "PDF" : kind === "image" ? "图片" : "文件";
+  }
+
+  function setLibraryGlyph(parent, kind) {
+    let svg;
+    if (kind === "pdf") {
+      const ns = "http://www.w3.org/2000/svg";
+      svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("aria-hidden", "true");
+      svg.classList.add("library-glyph");
+      for (const d of ["M6 2.7h7.4L18.5 8v13.3H6z", "M13 2.7V8h5.5"]) {
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", d);
+        svg.appendChild(path);
+      }
+      const label = document.createElementNS(ns, "text");
+      label.setAttribute("x", "12.2");
+      label.setAttribute("y", "17");
+      label.setAttribute("text-anchor", "middle");
+      label.textContent = "PDF";
+      svg.appendChild(label);
+    } else {
+      const paths = kind === "folder"
+        ? ["M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8.5A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-11Z"]
+        : kind === "image"
+          ? ["M4 5h16v14H4z", "m8 15 2.7-3 2.1 2.1 1.5-1.6L18 15", "M8.5 9.5h.01"]
+          : ["M6 3h8l4 4v14H6z", "M14 3v4h4"];
+      svg = setSvg(parent, "0 0 24 24", paths);
+      svg.classList.add("library-glyph");
+      return;
+    }
+    parent.appendChild(svg);
   }
 
   function renderChrome() {
@@ -370,10 +411,13 @@
       return;
     }
     for (const book of data.books) {
+      const glyphKind = libraryGlyphKind(book);
       const card = el("article", "book-card");
       const cover = el("div", `book-cover ${toneFor(book.name)}`);
-      cover.appendChild(el("span", "book-type", book.kind === "folder" ? "文件夹" : "文件"));
-      cover.appendChild(el("span", "book-glyph", firstGlyph(book.name)));
+      cover.appendChild(el("span", "book-type", libraryGlyphLabel(glyphKind)));
+      const glyph = el("span", "book-glyph");
+      setLibraryGlyph(glyph, glyphKind);
+      cover.appendChild(glyph);
       const body = el("div", "book-body");
       const name = el("h3", "book-name", book.name);
       name.title = book.name;
@@ -385,24 +429,19 @@
       meta.appendChild(el("span", "", "·"));
       meta.appendChild(el("span", "", relativeTime(book.modTime)));
       body.appendChild(meta);
-      const open = el(book.kind === "folder" ? "span" : "button", "book-open");
-      if (book.kind !== "folder") open.type = "button";
-      open.appendChild(document.createTextNode(book.kind === "folder" ? "单击打开文件夹" : "在目录中显示"));
+      const open = el("span", "book-open");
+      open.appendChild(document.createTextNode(book.kind === "folder" ? "单击打开文件夹" : "用默认应用打开"));
       setSvg(open, "0 0 24 24", ["M5 12h14m0 0-5-5m5 5-5 5"]);
-      if (book.kind === "folder") {
-        card.classList.add("is-openable");
-        card.tabIndex = 0;
-        card.setAttribute("role", "button");
-        card.setAttribute("aria-label", `打开文件夹 ${book.name}`);
-        card.addEventListener("click", () => openBook(book.name, card));
-        card.addEventListener("keydown", (event) => {
-          if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
-          event.preventDefault();
-          openBook(book.name, card);
-        });
-      } else {
-        open.addEventListener("click", () => openBook(book.name, open));
-      }
+      card.classList.add("is-openable");
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-label", `${book.kind === "folder" ? "打开文件夹" : "打开文件"} ${book.name}`);
+      card.addEventListener("click", () => openBook(book.name, card));
+      card.addEventListener("keydown", (event) => {
+        if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        openBook(book.name, card);
+      });
       body.appendChild(open);
       card.appendChild(cover);
       card.appendChild(body);

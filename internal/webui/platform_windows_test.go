@@ -2,7 +2,25 @@
 
 package webui
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestOpenPathUsesDefaultApplicationForFiles(t *testing.T) {
+	source, err := os.ReadFile("platform_windows.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(source)
+	if strings.Contains(text, "explorer.exe") || strings.Contains(text, "/select,") {
+		t.Fatal("openPath must not reveal files with explorer /select; files should open in their default app")
+	}
+	if !strings.Contains(text, "windows.ShellExecute") {
+		t.Fatal("openPath should hand targets to ShellExecute with the open verb")
+	}
+}
 
 func TestExplorerTitleMatchesFolder(t *testing.T) {
 	cases := []struct {

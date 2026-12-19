@@ -140,31 +140,24 @@ func openPath(path string) error {
 	if err != nil {
 		return err
 	}
-	if info.IsDir() {
-		// ShellExecute registers the new Explorer window with the shell's
-		// foreground handoff.  Then explicitly restore/focus the matching
-		// CabinetWClass window so it is visible instead of just flashing in the
-		// taskbar when the browser is in front.
-		verb, err := syscall.UTF16PtrFromString("open")
-		if err != nil {
-			return err
-		}
-		file, err := syscall.UTF16PtrFromString(path)
-		if err != nil {
-			return err
-		}
-		if err := windows.ShellExecute(0, verb, file, nil, nil, windows.SW_SHOWNORMAL); err != nil {
-			return err
-		}
-		showExplorerWindow(filepath.Base(filepath.Clean(path)))
-		return nil
-	}
-	// The file action means "show in its folder", not "open the file".
-	// explorer.exe returns a non-zero exit code in some successful cases, so
-	// Start (rather than Run) is the correct check here.
-	if err := exec.Command("explorer.exe", "/select,", path).Start(); err != nil {
+	// ShellExecute with the open verb hands files to their default
+	// application (PDFs to the PDF reader) and folders to Explorer.  Because
+	// it registers new windows with the shell's foreground handoff, explicitly
+	// restore the matching Explorer window for directories so it is visible
+	// instead of just flashing in the taskbar when the browser is in front.
+	verb, err := syscall.UTF16PtrFromString("open")
+	if err != nil {
 		return err
 	}
-	showExplorerWindow(filepath.Base(filepath.Dir(path)))
+	file, err := syscall.UTF16PtrFromString(path)
+	if err != nil {
+		return err
+	}
+	if err := windows.ShellExecute(0, verb, file, nil, nil, windows.SW_SHOWNORMAL); err != nil {
+		return err
+	}
+	if info.IsDir() {
+		showExplorerWindow(filepath.Base(filepath.Clean(path)))
+	}
 	return nil
 }

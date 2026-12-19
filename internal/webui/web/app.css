@@ -477,6 +477,9 @@ svg { display: block; }
 .book-cover.tone-4 { background: linear-gradient(135deg, #ffe0de 0%, #f4bebe 100%); color: #8f3536; }
 .book-cover.tone-5 { background: linear-gradient(135deg, #d8eff8 0%, #b1dcec 100%); color: #226379; }
 .book-glyph { position: relative; z-index: 1; font-size: 38px; font-weight: 600; letter-spacing: -.06em; opacity: .78; line-height: 1; }
+.book-glyph { display: flex; align-items: flex-end; }
+.library-glyph { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .86; }
+.library-glyph text { fill: currentColor; stroke: none; font-family: Arial, "Segoe UI", sans-serif; font-size: 5.6px; font-weight: 800; letter-spacing: .05px; }
 .book-type { position: absolute; top: 12px; left: 13px; z-index: 1; padding: 3px 7px; color: rgba(35, 45, 66, .58); background: rgba(255,255,255,.42); border: 1px solid rgba(255,255,255,.55); border-radius: 5px; font-size: 9px; letter-spacing: .04em; backdrop-filter: blur(5px); }
 .book-body { padding: 12px 14px 13px; display: flex; flex-direction: column; min-width: 0; }
 .book-name { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.45; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

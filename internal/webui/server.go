@@ -90,7 +90,7 @@ type LibraryResponse struct {
 func New(opts Options) (*Server, error) {
 	version := opts.Version
 	if version == "" {
-		version = "0.1.7"
+		version = "0.1.9"
 	}
 	s := &Server{
 		version:  version,
@@ -552,12 +552,12 @@ func (s *Server) handleOpen(w http.ResponseWriter, r *http.Request) {
 	target := root
 	if req.Name != "" {
 		if filepath.Base(req.Name) != req.Name || !filepath.IsLocal(req.Name) {
-			apiError(w, http.StatusBadRequest, "无效的文件夹名")
+			apiError(w, http.StatusBadRequest, "无效的文件或文件夹名")
 			return
 		}
 		target = filepath.Join(root, req.Name)
 		if _, err := os.Stat(target); err != nil {
-			apiError(w, http.StatusNotFound, "这个文件夹不存在，可能已被移动")
+			apiError(w, http.StatusNotFound, "这个文件或文件夹不存在，可能已被移动")
 			return
 		}
 	}

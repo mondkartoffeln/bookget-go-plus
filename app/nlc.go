@@ -166,7 +166,10 @@ func (r *ChinaNlc) download() (msg string, err error) {
 		return "getVolumes", err
 	}
 	//矢量多册PDF
-	r.downloadForOCR()
+	if err = r.downloadForOCR(); err != nil {
+		fmt.Println(err)
+		return "getVolumes", err
+	}
 	return "", nil
 }
 
@@ -226,7 +229,7 @@ func (r *ChinaNlc) downloadForPDFs() error {
 	}
 	size := len(respVolume)
 	if size == 0 {
-		return nil
+		return errors.New("国图详情页没有解析到可下载的册链接；未报告下载完成")
 	}
 
 	defaultFolder := r.bookTitle
@@ -248,10 +251,13 @@ func (r *ChinaNlc) downloadForPDFs() error {
 		}
 	}
 
+	var failures []error
+	attempted := 0
 	for i, vol := range respVolume {
 		if !config.VolumeRange(i) {
 			continue
 		}
+		attempted++
 		volumeBase := nlcVolumeBase(folderName, i+1)
 		//图片
 		if strings.Contains(vol, "OpenObjectPic") {
@@ -263,7 +269,12 @@ func (r *ChinaNlc) downloadForPDFs() error {
 			}
 			canvases, err := r.getCanvases()
 			if err != nil || canvases == nil {
-				fmt.Println(err)
+				if err == nil {
+					err = errors.New("页面没有返回图片列表")
+				}
+				failure := fmt.Errorf("第 %d/%d 册 %s 图片页读取失败: %w", i+1, size, volumeBase, err)
+				log.Printf("下载失败: %v\n", failure)
+				failures = append(failures, failure)
 				continue
 			}
 			log.Printf(" %d/%d volume, %d pages \n", i+1, size, len(canvases))
@@ -275,19 +286,54 @@ func (r *ChinaNlc) downloadForPDFs() error {
 			filename := volumeBase + ".pdf"
 
 			// 此时由于单册文件名在专属文件夹内，filename (0001.pdf) 不会和别本书冲突了！
-			r.doPdfUrl(vol, filename)
+			if err := r.downloadPdfVolume(vol, filename, volumeBase); err != nil {
+				failure := fmt.Errorf("第 %d/%d 册 %s 下载失败: %w", i+1, size, volumeBase, err)
+				log.Printf("下载失败: %v\n", failure)
+				failures = append(failures, failure)
+			}
 		}
+	}
+	if len(failures) > 0 {
+		return fmt.Errorf("%d/%d 册没有下载完成: %w", len(failures), attempted, errors.Join(failures...))
 	}
 	return nil
 }
 
-func (r *ChinaNlc) downloadForOCR() {
+// downloadPdfVolume retries a failed volume with a fresh reader token.  A
+// per-volume error must never be discarded: otherwise the process exits 0
+// and the UI reports 100% even though a volume is missing.
+func (r *ChinaNlc) downloadPdfVolume(sUrl, filename, volumeBase string) error {
+	attempts := config.Conf.Retries
+	if attempts < 1 {
+		attempts = 1
+	}
+	var lastErr error
+	for attempt := 1; attempt <= attempts; attempt++ {
+		err := r.doPdfUrl(sUrl, filename)
+		if err == nil {
+			return nil
+		}
+		lastErr = err
+		if r.ctx != nil && r.ctx.Err() != nil {
+			return r.ctx.Err()
+		}
+		if attempt < attempts {
+			log.Printf("%s 下载失败（第 %d/%d 次尝试），准备重试: %v\n", volumeBase, attempt, attempts, err)
+			if config.Conf.Sleep > 0 {
+				time.Sleep(time.Duration(config.Conf.Sleep) * time.Second)
+			}
+		}
+	}
+	return fmt.Errorf("尝试 %d 次后仍失败: %w", attempts, lastErr)
+}
+
+func (r *ChinaNlc) downloadForOCR() error {
 	if r.vectorBooks == nil {
-		return
+		return nil
 	}
 	size := len(r.vectorBooks)
 	if size == 0 {
-		return
+		return nil
 	}
 
 	defaultFolder := r.bookTitle
@@ -301,17 +347,22 @@ func (r *ChinaNlc) downloadForOCR() {
 		defaultFolder, "请输入保存该全套 OCR 书籍的文件夹名", config.InteractiveName())
 	if err != nil {
 		log.Printf("确定 OCR 保存目录失败: %v", err)
-		return
+		return fmt.Errorf("确定 OCR 保存目录失败: %w", err)
 	}
 
+	var failures []error
+	attempted := 0
 	for i, vol := range r.vectorBooks {
 		if !config.VolumeRange(i) {
 			continue
 		}
+		attempted++
 		// ⚡ 改造：不再把所有书都塞进同一个 "ocr" 根目录，而是建立专属子文件夹，防止多本书冲突
 		r.savePath = filepath.Join(CreateDirectory("ocr"), folderName)
 		if err := os.MkdirAll(r.savePath, 0755); err != nil {
-			log.Printf("创建 OCR 目录失败: %v", err)
+			failure := fmt.Errorf("第 %d/%d 册 %s 创建 OCR 目录失败: %w", i+1, size, folderName, err)
+			log.Printf("下载失败: %v\n", failure)
+			failures = append(failures, failure)
 			continue
 		}
 
@@ -320,8 +371,16 @@ func (r *ChinaNlc) downloadForOCR() {
 		// ⚡ 改造：文件名带上书名，整整齐齐
 		filename := nlcVolumeBase(folderName, i+1) + ".pdf"
 
-		r.doPdfUrl(vol, filename)
+		if err := r.downloadPdfVolume(vol, filename, nlcVolumeBase(folderName, i+1)); err != nil {
+			failure := fmt.Errorf("第 %d/%d 册 %s OCR 下载失败: %w", i+1, size, nlcVolumeBase(folderName, i+1), err)
+			log.Printf("下载失败: %v\n", failure)
+			failures = append(failures, failure)
+		}
 	}
+	if len(failures) > 0 {
+		return fmt.Errorf("%d/%d 册 OCR 没有下载完成: %w", len(failures), attempted, errors.Join(failures...))
+	}
+	return nil
 }
 
 func (r *ChinaNlc) getVolumes() (volumes []string, err error) {
@@ -338,7 +397,7 @@ func (r *ChinaNlc) getVolumes() (volumes []string, err error) {
 	volumes = extractNlcOpenBookURLs(text, r.parsedUrl)
 	//
 	aid := ""
-	if volumes != nil {
+	if len(volumes) > 0 {
 		match := regexp.MustCompile(`aid=([^&]+)`).FindStringSubmatch(volumes[0])
 		if match != nil {
 			aid = match[1]
@@ -391,13 +450,22 @@ func (r *ChinaNlc) doPdfUrl(sUrl, filename string) error {
 	}
 	resp, err := gohttp.FastGet(r.ctx, pdfUrl, opts)
 	if err != nil {
+		if safefile.ValidateFile(dest) == nil {
+			return nil
+		}
 		return err
 	}
 	if resp == nil {
+		if safefile.ValidateFile(dest) == nil {
+			return nil
+		}
 		return errors.New("PDF 下载未返回响应")
 	}
 	if resp.GetStatusCode() != 200 {
 		return fmt.Errorf("PDF 下载返回状态码 %d", resp.GetStatusCode())
+	}
+	if err := safefile.ValidateFile(dest); err != nil {
+		return fmt.Errorf("PDF 下载后校验失败: %w", err)
 	}
 	util.PrintSleepTime(config.Conf.Sleep)
 	fmt.Println()

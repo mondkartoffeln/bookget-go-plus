@@ -15,6 +15,7 @@
     shutdown: false,
     taskSignature: "",
     savingSettings: false,
+    openingBooks: new Set(),
     folderBrowser: { open: false, loading: false, listing: null, request: 0 },
   };
 
@@ -384,11 +385,24 @@
       meta.appendChild(el("span", "", "·"));
       meta.appendChild(el("span", "", relativeTime(book.modTime)));
       body.appendChild(meta);
-      const open = el("button", "book-open");
-      open.type = "button";
-      open.appendChild(document.createTextNode(book.kind === "folder" ? "在文件夹中打开" : "在目录中显示"));
+      const open = el(book.kind === "folder" ? "span" : "button", "book-open");
+      if (book.kind !== "folder") open.type = "button";
+      open.appendChild(document.createTextNode(book.kind === "folder" ? "单击打开文件夹" : "在目录中显示"));
       setSvg(open, "0 0 24 24", ["M5 12h14m0 0-5-5m5 5-5 5"]);
-      open.addEventListener("click", () => openBook(book.name, open));
+      if (book.kind === "folder") {
+        card.classList.add("is-openable");
+        card.tabIndex = 0;
+        card.setAttribute("role", "button");
+        card.setAttribute("aria-label", `打开文件夹 ${book.name}`);
+        card.addEventListener("click", () => openBook(book.name, card));
+        card.addEventListener("keydown", (event) => {
+          if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          openBook(book.name, card);
+        });
+      } else {
+        open.addEventListener("click", () => openBook(book.name, open));
+      }
       body.appendChild(open);
       card.appendChild(cover);
       card.appendChild(body);
@@ -397,13 +411,25 @@
   }
 
   async function openBook(name, button) {
-    if (button) button.disabled = true;
+    if (app.openingBooks.has(name)) return;
+    app.openingBooks.add(name);
+    const isButton = button instanceof HTMLButtonElement;
+    if (button) {
+      if (isButton) button.disabled = true;
+      button.classList.add("is-opening");
+      button.setAttribute("aria-busy", "true");
+    }
     try {
       await api("/api/library/open", { method: "POST", body: { name } });
-      if (button) button.disabled = false;
     } catch (error) {
       toast(error.message, "error");
-      if (button) button.disabled = false;
+    } finally {
+      app.openingBooks.delete(name);
+      if (button) {
+        if (isButton) button.disabled = false;
+        button.classList.remove("is-opening");
+        button.removeAttribute("aria-busy");
+      }
     }
   }
 

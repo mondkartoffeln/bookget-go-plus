@@ -12,7 +12,8 @@
     tasks: [],
     library: null,
     polling: false,
-    shutdown: false,
+    shutdownPending: false,
+    shutdownObserved: false,
     taskSignature: "",
     savingSettings: false,
     openingBooks: new Set(),
@@ -306,7 +307,7 @@
   }
 
   async function poll() {
-    if (app.polling || app.shutdown) return;
+    if (app.polling) return;
     app.polling = true;
     try {
       const state = await api("/api/state");
@@ -314,6 +315,15 @@
       app.server = state;
       app.tasks = state.tasks || [];
       renderChrome();
+      if (app.shutdownPending && app.shutdownObserved) {
+        app.shutdownPending = false;
+        app.shutdownObserved = false;
+        const shutdownButton = $("#shutdownButton");
+        if (shutdownButton) {
+          shutdownButton.disabled = false;
+          shutdownButton.textContent = "退出界面服务";
+        }
+      }
       const signature = JSON.stringify(app.tasks);
       if (signature !== app.taskSignature) {
         app.taskSignature = signature;
@@ -329,10 +339,11 @@
     } finally {
       app.polling = false;
     }
-    if (!app.shutdown) window.setTimeout(poll, app.server && app.server.running > 0 ? 700 : 1900);
+    window.setTimeout(poll, app.server && app.server.running > 0 ? 700 : 1900);
   }
 
   function setOffline(offline) {
+    if (offline && app.shutdownPending) app.shutdownObserved = true;
     $("#offlineBanner").hidden = !offline;
     $("#engineDot").classList.toggle("is-offline", offline);
     $("#settingsEngineDot").classList.toggle("is-offline", offline);
@@ -754,11 +765,11 @@
     if (!window.confirm("退出界面服务？正在运行的下载任务会停止，已下载的文件会保留。")) return;
     try {
       await api("/api/shutdown", { method: "POST" });
-      app.shutdown = true;
-      toast("界面服务已退出，可以关闭这个标签页");
+      app.shutdownPending = true;
+      app.shutdownObserved = false;
+      toast("界面服务已退出；再次点击 Bookget 图标后，这个页面会自动恢复");
       $("#shutdownButton").disabled = true;
       $("#shutdownButton").textContent = "界面服务已退出";
-      window.setTimeout(() => window.close(), 250);
     } catch (error) {
       toast(error.message, "error");
     }
